@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { BookOpen, BrainCircuit, CalendarDays, CheckCircle2, Download, FileText, GraduationCap, Home, LockKeyhole, Menu, Plus, Settings, ShieldCheck, Trash2 } from "lucide-react";
+import { BookOpen, BrainCircuit, CalendarDays, CheckCircle2, Download, FileText, GraduationCap, Home, Menu, Plus, Settings, ShieldCheck, Trash2 } from "lucide-react";
 import { validateCurriculumProfile, type CurriculumProfile } from "./domain/profile";
 import { pendingTasks, sortTasks, toggleTask, type StudyTask } from "./domain/tasks";
 import { clearLocalData, createId, exportLocalData, readLocal, STORAGE_KEYS, writeLocal, type StudyNote } from "./services/local-store";
