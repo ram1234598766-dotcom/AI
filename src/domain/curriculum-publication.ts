@@ -3,7 +3,6 @@ import {
   curriculumChapterSchema,
   curriculumDocumentSchema,
   validateChapterPublication,
-  type CurriculumChapter,
   type CurriculumDocument,
 } from "./curriculum";
 import {
@@ -53,6 +52,14 @@ export const curriculumVersionSnapshotSchema = z.object({
       code: "custom",
       path: ["chapters"],
       message: "Chapter IDs within a curriculum version must be unique.",
+    });
+  }
+
+  if (new Set(version.chapters.map((chapter) => chapter.chapterOrder)).size !== version.chapters.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["chapters"],
+      message: "Chapter order values within a curriculum version must be unique.",
     });
   }
 
@@ -146,7 +153,7 @@ export class CurriculumPublicationError extends Error {
   }
 }
 
-function snapshotHashPayload(input: {
+function hashPayload(input: {
   curriculumKey: string;
   curriculumId: string;
   boardId: string;
@@ -173,12 +180,12 @@ export async function calculateCurriculumVersionHash(
     | "sourceDocumentIds"
   >,
 ): Promise<string> {
-  return sha256Hex(new TextEncoder().encode(snapshotHashPayload(input)));
+  return sha256Hex(new TextEncoder().encode(hashPayload(input)));
 }
 
 /**
  * Construct an approved immutable version snapshot only when every chapter
- * passes the existing official-source/page publication gate. This function
+ * passes the existing official-source/page publication gate. This operation
  * does not publish the version to students.
  */
 export async function createApprovedCurriculumVersion(
@@ -186,6 +193,9 @@ export async function createApprovedCurriculumVersion(
 ): Promise<CurriculumVersionSnapshot> {
   if (input.chapters.length === 0 || input.chapters.length > 500) {
     throw new CurriculumPublicationError("invalid_version", "A curriculum version must contain 1–500 chapters.");
+  }
+  if (input.documents.length === 0 || input.documents.length > 100) {
+    throw new CurriculumPublicationError("invalid_version", "A curriculum version must reference 1–100 source documents.");
   }
   if (new Set(input.chapters.map((chapter) => chapter.id)).size !== input.chapters.length) {
     throw new CurriculumPublicationError("invalid_version", "Chapter IDs must be unique within a version.");
@@ -208,6 +218,7 @@ export async function createApprovedCurriculumVersion(
     if (!parsedChapter.success) {
       throw new CurriculumPublicationError("invalid_version", "A chapter snapshot failed schema validation.");
     }
+
     const sourceDocument = documentById.get(parsedChapter.data.source.documentId);
     if (!sourceDocument) {
       throw new CurriculumPublicationError(
@@ -216,10 +227,7 @@ export async function createApprovedCurriculumVersion(
       );
     }
 
-    const publicationCheck = validateChapterPublication(
-      parsedChapter.data as CurriculumChapter,
-      sourceDocument,
-    );
+    const publicationCheck = validateChapterPublication(parsedChapter.data, sourceDocument);
     if (!publicationCheck.allowed) {
       throw new CurriculumPublicationError(
         "unverified_source",
@@ -246,16 +254,15 @@ export async function createApprovedCurriculumVersion(
   };
 
   const snapshotSha256 = await calculateCurriculumVersionHash(payload);
-  const candidate = {
+  const parsed = curriculumVersionSnapshotSchema.safeParse({
     id: input.id,
     ...payload,
     snapshotSha256,
     createdAt: input.createdAt,
     approvedAt: input.approvedAt,
     approvedBy: input.approvedBy,
-  };
+  });
 
-  const parsed = curriculumVersionSnapshotSchema.safeParse(candidate);
   if (!parsed.success) {
     throw new CurriculumPublicationError("invalid_version", "The approved curriculum version is invalid.");
   }
@@ -281,37 +288,59 @@ export async function verifyCurriculumVersionIntegrity(
   return hash === parsed.data.snapshotSha256;
 }
 
-function currentPublishedVersionId(history: readonly CurriculumPublicationEvent[]): string | null {
-  let current: string | null = null;
+function validatePublicationHistory(
+  history: readonly CurriculumPublicationEvent[],
+): { currentVersionId: string | null; publishedVersionIds: Set<string> } {
+  let currentVersionId: string | null = null;
+  let previousOccurredAt: number | null = null;
   const eventIds = new Set<string>();
+  const publishedVersionIds = new Set<string>();
+  let curriculumKey: string | null = null;
 
   for (const event of history) {
     const parsed = curriculumPublicationEventSchema.safeParse(event);
     if (!parsed.success || eventIds.has(event.eventId)) {
       throw new CurriculumPublicationError("invalid_history", "The curriculum publication history is invalid.");
     }
-    if (current !== event.previousVersionId) {
+    if (curriculumKey !== null && curriculumKey !== event.curriculumKey) {
+      throw new CurriculumPublicationError("invalid_history", "A publication history cannot mix curriculum keys.");
+    }
+    if (event.previousVersionId !== currentVersionId) {
       throw new CurriculumPublicationError(
         "invalid_history",
         "A publication history event does not follow the previous published version.",
       );
     }
-    if (
-      history[0]?.curriculumKey !== event.curriculumKey
-      || Date.parse(event.occurredAt) < (history.length > 0 ? Date.parse(history[history.indexOf(event) - 1]?.occurredAt ?? event.occurredAt) : 0)
-    ) {
-      throw new CurriculumPublicationError("invalid_history", "Publication history keys or timestamps are inconsistent.");
+
+    const occurredAt = Date.parse(event.occurredAt);
+    if (previousOccurredAt !== null && occurredAt < previousOccurredAt) {
+      throw new CurriculumPublicationError("invalid_history", "Publication event timestamps are out of order.");
     }
+
+    if (event.action === "publish") {
+      if (publishedVersionIds.has(event.versionId)) {
+        throw new CurriculumPublicationError("invalid_history", "A version was published more than once.");
+      }
+      publishedVersionIds.add(event.versionId);
+    } else {
+      if (!publishedVersionIds.has(event.versionId) || event.versionId === currentVersionId) {
+        throw new CurriculumPublicationError("invalid_history", "A rollback target was not previously published.");
+      }
+    }
+
     eventIds.add(event.eventId);
-    current = event.versionId;
+    curriculumKey = event.curriculumKey;
+    currentVersionId = event.versionId;
+    previousOccurredAt = occurredAt;
   }
-  return current;
+
+  return { currentVersionId, publishedVersionIds };
 }
 
 export function getCurrentPublishedVersionId(
   history: readonly CurriculumPublicationEvent[],
 ): string | null {
-  return currentPublishedVersionId(history);
+  return validatePublicationHistory(history).currentVersionId;
 }
 
 /**
@@ -332,38 +361,40 @@ export function createCurriculumPublicationEvent(
     throw new CurriculumPublicationError("invalid_version", "The target curriculum version is invalid.");
   }
 
-  if (command.actor.role !== "administrator") {
+  if (command.actor.role !== "administrator" || command.actor.id.trim().length === 0) {
     throw new CurriculumPublicationError("forbidden", "Only an administrator can change the published curriculum.");
   }
-  if (command.actor.id.trim().length === 0) {
-    throw new CurriculumPublicationError("forbidden", "The publishing administrator identity is missing.");
-  }
 
-  const current = currentPublishedVersionId(history);
-  const priorEvents = history.filter((event) => event.curriculumKey === version.curriculumKey);
+  const parsedHistory = validatePublicationHistory(history);
   if (history.some((event) => event.eventId === command.eventId)) {
     throw new CurriculumPublicationError("duplicate_event", "This publication event ID has already been used.");
   }
-  if (priorEvents.length > 0 && Date.parse(command.occurredAt) < Date.parse(priorEvents[priorEvents.length - 1]!.occurredAt)) {
+
+  if (history.length > 0 && history[0]!.curriculumKey !== version.curriculumKey) {
+    throw new CurriculumPublicationError("invalid_history", "The version and publication history refer to different curricula.");
+  }
+  if (history.length > 0 && Date.parse(command.occurredAt) < Date.parse(history[history.length - 1]!.occurredAt)) {
     throw new CurriculumPublicationError("invalid_transition", "A publication event cannot predate the current history.");
   }
 
   if (command.action === "publish") {
-    if (version.id === current || priorEvents.some((event) => event.versionId === version.id)) {
+    if (
+      version.id === parsedHistory.currentVersionId
+      || parsedHistory.publishedVersionIds.has(version.id)
+    ) {
       throw new CurriculumPublicationError(
         "already_published",
         "This version was already published. Use rollback only to restore a previously published version.",
       );
     }
   } else {
-    const wasPreviouslyPublished = priorEvents.some((event) => event.versionId === version.id);
-    if (!wasPreviouslyPublished) {
+    if (!parsedHistory.publishedVersionIds.has(version.id)) {
       throw new CurriculumPublicationError(
         "version_not_previously_published",
         "Rollback is allowed only to a version that was published previously.",
       );
     }
-    if (version.id === current) {
+    if (version.id === parsedHistory.currentVersionId) {
       throw new CurriculumPublicationError(
         "invalid_transition",
         "The target version is already the current publication.",
@@ -376,7 +407,7 @@ export function createCurriculumPublicationEvent(
     curriculumKey: version.curriculumKey,
     action: command.action,
     versionId: version.id,
-    previousVersionId: current,
+    previousVersionId: parsedHistory.currentVersionId,
     actorId: command.actor.id,
     actorRole: "administrator" as const,
     occurredAt: command.occurredAt,

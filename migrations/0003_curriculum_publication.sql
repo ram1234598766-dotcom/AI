@@ -1,14 +1,11 @@
 -- Immutable curriculum snapshots and append-only publication history.
--- A rollback is a new event pointing at a previously published version; no
--- prior version or event is overwritten or deleted.
+-- Rollbacks append an event pointing to a previously published version; no
+-- prior snapshot or event is overwritten or deleted.
 
 CREATE TABLE IF NOT EXISTS curriculum_versions (
   id TEXT PRIMARY KEY NOT NULL CHECK (length(trim(id)) BETWEEN 1 AND 200),
   curriculum_key TEXT NOT NULL CHECK (length(trim(curriculum_key)) BETWEEN 1 AND 200),
-  version_json TEXT NOT NULL CHECK (
-    json_valid(version_json)
-    AND json_type(version_json) = 'object'
-  ),
+  version_json TEXT NOT NULL CHECK (json_valid(version_json) AND json_type(version_json) = 'object'),
   snapshot_sha256 TEXT NOT NULL CHECK (
     length(snapshot_sha256) = 64
     AND snapshot_sha256 NOT GLOB '*[^0-9a-fA-F]*'
@@ -48,14 +45,8 @@ CREATE INDEX IF NOT EXISTS idx_curriculum_version_sources_document
 CREATE TRIGGER IF NOT EXISTS curriculum_version_sources_approved_document
 BEFORE INSERT ON curriculum_version_sources
 WHEN
-  (SELECT verification_status
-   FROM curriculum_review_documents
-   WHERE id = NEW.document_id) NOT IN ('approved', 'published')
-  OR (
-    SELECT extraction_page_count
-    FROM curriculum_review_documents
-    WHERE id = NEW.document_id
-  ) IS NULL
+  (SELECT verification_status FROM curriculum_review_documents WHERE id = NEW.document_id) NOT IN ('approved', 'published')
+  OR (SELECT extraction_page_count FROM curriculum_review_documents WHERE id = NEW.document_id) IS NULL
   OR EXISTS (
     SELECT 1
     FROM json_each(NEW.source_references_json) AS reference
@@ -115,19 +106,12 @@ CREATE TABLE IF NOT EXISTS curriculum_publication_events (
 CREATE INDEX IF NOT EXISTS idx_curriculum_publication_events_key_time
   ON curriculum_publication_events (curriculum_key, occurred_at, event_id);
 CREATE INDEX IF NOT EXISTS idx_curriculum_publication_events_version
-  ON curriculum_publication_events (curriculum_key, version_id, rowid);
+  ON curriculum_publication_events (curriculum_key, version_id);
 
 CREATE TRIGGER IF NOT EXISTS curriculum_publication_events_validate
 BEFORE INSERT ON curriculum_publication_events
 WHEN
-  NEW.previous_version_id IS (
-    SELECT version_id
-    FROM curriculum_publication_events
-    WHERE curriculum_key = NEW.curriculum_key
-    ORDER BY rowid DESC
-    LIMIT 1
-  ) = 0
-  OR NEW.previous_version_id IS NOT (
+  NEW.previous_version_id IS NOT (
     SELECT version_id
     FROM curriculum_publication_events
     WHERE curriculum_key = NEW.curriculum_key
@@ -145,19 +129,16 @@ WHEN
   )
   OR (
     NEW.action = 'rollback'
-    AND NOT EXISTS (
-      SELECT 1
-      FROM curriculum_publication_events
-      WHERE curriculum_key = NEW.curriculum_key
-        AND version_id = NEW.version_id
+    AND (
+      NEW.version_id IS NEW.previous_version_id
+      OR NOT EXISTS (
+        SELECT 1
+        FROM curriculum_publication_events
+        WHERE curriculum_key = NEW.curriculum_key
+          AND version_id = NEW.version_id
+      )
     )
   )
-  OR (
-    SELECT approved_by
-    FROM curriculum_versions
-    WHERE id = NEW.version_id
-      AND curriculum_key = NEW.curriculum_key
-  ) IS NULL
   OR (
     SELECT COUNT(*)
     FROM curriculum_version_sources
@@ -169,12 +150,6 @@ WHEN
     WHERE id = NEW.version_id
       AND curriculum_key = NEW.curriculum_key
   )
-  OR (
-    SELECT COUNT(*)
-    FROM curriculum_versions
-    WHERE id = NEW.version_id
-      AND curriculum_key = NEW.curriculum_key
-  ) <> 1
 BEGIN
   SELECT RAISE(ABORT, 'curriculum publication event is not a valid publish or rollback');
 END;
