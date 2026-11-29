@@ -116,7 +116,7 @@ class CurriculumReviewMigrationTests(unittest.TestCase):
             ),
         )
 
-    def insert_curriculum_version(self, version_id, document_id="source-doc-1", page_number=2):
+    def insert_curriculum_version(self, version_id):
         import json
         curriculum_key = "cbse:2026-27:class-11:physics"
         digest = (version_id.encode("utf-8").hex() + "a" * 64)[:64]
@@ -137,12 +137,15 @@ class CurriculumReviewMigrationTests(unittest.TestCase):
                 "administrator-1",
             ),
         )
+
+    def insert_version_source(self, version_id, document_id="source-doc-1", page_number=2):
+        import json
         self.db.execute(
             """INSERT INTO curriculum_version_sources
                (curriculum_key,version_id,document_id,source_references_json)
                VALUES (?,?,?,?)""",
             (
-                curriculum_key, version_id, document_id,
+                "cbse:2026-27:class-11:physics", version_id, document_id,
                 json.dumps([{"chapterId": "chapter-1", "pageNumber": page_number}]),
             ),
         )
@@ -164,30 +167,22 @@ class CurriculumReviewMigrationTests(unittest.TestCase):
     def test_curriculum_version_sources_require_approved_documents_and_valid_pages(self):
         self.insert_approved_source_document()
         self.insert_curriculum_version("valid-version")
+        self.insert_version_source("valid-version", "source-doc-1", 2)
 
         self.insert_approved_source_document("unapproved-doc", "awaiting_approval")
-        self.insert_curriculum_version("unapproved-source-version", "unapproved-doc")
+        self.insert_curriculum_version("unapproved-source-version")
         with self.assertRaises(sqlite3.IntegrityError):
-            self.db.execute(
-                """INSERT INTO curriculum_version_sources
-                   (curriculum_key,version_id,document_id,source_references_json)
-                   VALUES ('cbse:2026-27:class-11:physics','unapproved-source-version',
-                           'unapproved-doc','[{"chapterId":"chapter-1","pageNumber":2}]')"""
-            )
+            self.insert_version_source("unapproved-source-version", "unapproved-doc", 2)
 
-        self.insert_curriculum_version("out-of-range-version", "source-doc-1", 11)
+        self.insert_curriculum_version("out-of-range-version")
         with self.assertRaises(sqlite3.IntegrityError):
-            self.db.execute(
-                """INSERT INTO curriculum_version_sources
-                   (curriculum_key,version_id,document_id,source_references_json)
-                   VALUES ('cbse:2026-27:class-11:physics','out-of-range-version',
-                           'source-doc-1','[{"chapterId":"chapter-1","pageNumber":11}]')"""
-            )
+            self.insert_version_source("out-of-range-version", "source-doc-1", 11)
 
     def test_publication_history_supports_publish_and_rollback_without_overwrite(self):
         self.insert_approved_source_document()
         for version_id in ("v1", "v2", "v3"):
             self.insert_curriculum_version(version_id)
+            self.insert_version_source(version_id)
 
         self.insert_publication_event("e1", "publish", "v1", None)
         self.insert_publication_event("e2", "publish", "v2", "v1", "2026-11-29T12:05:00.000Z")
@@ -224,6 +219,7 @@ class CurriculumReviewMigrationTests(unittest.TestCase):
     def test_version_snapshots_and_publication_events_are_immutable(self):
         self.insert_approved_source_document()
         self.insert_curriculum_version("v1")
+        self.insert_version_source("v1")
         self.insert_publication_event("e1", "publish", "v1", None)
 
         with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable"):
