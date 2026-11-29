@@ -15,6 +15,7 @@ The live address currently serves the verified 0.1.0 Cloudflare Worker prototype
 - Local curriculum profile with Zod validation.
 - Provenance-first curriculum document and chapter schemas, official-source hostname validation and publication checks.
 - Deterministic year-to-year chapter comparison by stable IDs, with added, removed and modified records.
+- Curriculum-ingestion guards for official HTTPS source URLs, redirect destinations, HTTP status, bounded PDF/plain-text payloads, matching lengths and SHA-256 hashing.
 - Browser-local notes and study planner.
 - Data export and selective local-data clearing.
 - Honest browser capability reporting; local model installation and inference remain marked unavailable.
@@ -39,7 +40,7 @@ npm run build
 npm run test:e2e
 ```
 
-GitHub Actions run 46282572561 completed successfully on November 29, 2026. It passed dependency installation, TypeScript typecheck, unit tests, production build and Chromium end-to-end tests for the provenance module. The new year-to-year comparison module is included in the subsequent commit and is awaiting its own run.
+GitHub Actions run 46282866638 passed on November 29, 2026: dependency installation, TypeScript typecheck, 15 unit tests, production build and 2 Chromium end-to-end tests. The later ingestion-guard commit is awaiting its own CI run.
 
 ## Cloudflare
 
@@ -47,6 +48,6 @@ The app uses the Cloudflare Vite plugin, Worker Static Assets and `wrangler.json
 
 ## Not yet implemented
 
-Official curriculum document ingestion and human approval, local model downloads and actual inference, AI tutor, quizzes, flashcards, document/image processing, cloud sync, PWA and administration are not complete. The curriculum source model and comparison logic are infrastructure only; no syllabus documents or chapter data have been imported or published.
+Actual network retrieval and parsing, PDF page extraction, OCR, human review/approval UI, local model downloads and inference, AI tutor, quizzes, flashcards, document/image processing, cloud sync, PWA and administration are not complete. The current ingestion module only validates metadata supplied by a future bounded fetcher; it does not fetch arbitrary URLs or publish curriculum records.
 
-See [ROADMAP.md](ROADMAP.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [curriculum model](docs/CURRICULUM.md) and [CHANGELOG.md](CHANGELOG.md).
+See [ROADMAP.md](ROADMAP.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [curriculum model](docs/CURRICULUM.md), [ingestion rules](docs/CURRICULUM_INGESTION.md) and [CHANGELOG.md](CHANGELOG.md).

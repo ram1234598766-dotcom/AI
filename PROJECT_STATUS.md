@@ -1,7 +1,7 @@
 # Project Status
 
 **Updated:** 2026-11-29  
-**Repository source:** React foundation + curriculum provenance and comparison primitives  
+**Repository source:** React foundation + curriculum provenance, comparison and ingestion guard primitives  
 **Live preview:** 0.1.0 Cloudflare Worker (separate from this repository source)
 
 ## Repository and access discovery
@@ -30,22 +30,23 @@
 - Browser capability reporting without falsely declaring model readiness.
 - Curriculum document/chapter schemas with official-source URL validation, provenance and publication-gate checks.
 - Year-to-year chapter comparison by stable IDs, with added, removed and modified chapter sets.
-- Unit tests for profile validation, task logic, curriculum provenance and chapter comparison.
+- Ingestion guards for candidate URL, final redirect URL, HTTPS/official-host policy, HTTP status, MIME type, payload size, declared-vs-actual byte length and SHA-256.
+- Unit tests for profile validation, task logic, curriculum provenance, version comparison and ingestion guards.
 - Playwright smoke tests for note persistence and AI-not-ready labels.
 - GitHub Actions workflow for typecheck, unit tests, production build and Chromium browser tests.
 
 ## Verification status
 
-- Provenance-module CI run: https://github.com/ram1234598766-dotcom/AI/actions/runs/46282572561
-- Passed on the provenance-module commit: dependency installation, TypeScript typecheck, Vitest unit tests, Vite production build, Playwright Chromium install and end-to-end tests.
-- The follow-on year-to-year comparison commit is awaiting its own CI run.
+- Latest passing CI run before ingestion guards: https://github.com/ram1234598766-dotcom/AI/actions/runs/46282866638
+- That run passed dependency installation, TypeScript typecheck, 15 Vitest unit tests across 4 files, Vite production build, Playwright Chromium install and 2 end-to-end tests.
+- The ingestion guard module and its tests are in the current commit and await their own CI result.
 - The React source has not been deployed to the live Worker; 0.1.0 remains live.
 - No official syllabus documents or curriculum chapter records have been imported or published. The current curriculum code is infrastructure only.
 
 ## Next priorities
 
-1. Add safe document ingestion for official documents, including URL/file validation, size limits, content hashes, page extraction and retry states.
-2. Add human review, approval, version comparison and audit history before new curriculum data is published.
-3. Generate Cloudflare binding types and verify built React static-asset/API routes in a non-production preview.
-4. Build a verified local-model catalogue with source/licence/size metadata, download consent and actual local inference.
-5. Continue with tutor orchestration, quizzes, guides, multimodal processing, offline support, accessibility and security hardening.
+1. Implement a bounded official-document fetcher that disables automatic redirect following, validates every Location hop against the CBSE/NCERT allowlist, enforces a streamed size limit and records HTTP/content metadata.
+2. Add PDF text/page extraction with page provenance, explicit incomplete/error states and no automatic publication.
+3. Add human review, approval and curriculum version audit history before any extracted record is published.
+4. Verify built React asset routing and `/api/health` in a non-production preview; keep the current preview unchanged until that succeeds.
+5. Build a verified local-model catalogue with source/licence/size metadata, download consent and actual local inference.
