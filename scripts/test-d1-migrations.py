@@ -206,6 +206,7 @@ class CurriculumReviewMigrationTests(unittest.TestCase):
         self.insert_approved_source_document()
         for version_id in ("v1", "v2", "v3"):
             self.insert_curriculum_version(version_id)
+            self.insert_version_source(version_id)
 
         self.insert_publication_event("e1", "publish", "v1", None)
         self.insert_publication_event("e2", "publish", "v2", "v1", "2026-11-29T12:05:00.000Z")
