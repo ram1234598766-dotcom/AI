@@ -1,8 +1,8 @@
 # Project Status
 
 **Updated:** 2026-11-29  
-**Latest code commit:** `bd623f768cc677d8c3c6ba25e9b59acd7a9cfff9`  
-**Latest passing CI:** https://github.com/ram1234598766-dotcom/AI/actions/runs/46287044233  
+**Latest code commit before this documentation update:** 1848e664b939ea33131b1c8487e53d7b339386e6  
+**Latest CI run:** https://github.com/ram1234598766-dotcom/AI/actions/runs/46288818992  
 **Live preview:** 0.1.0 Cloudflare Worker (separate from the React repository source)
 
 ## Implemented in repository source
@@ -14,16 +14,18 @@
 - Bounded official-document fetcher with manually validated redirects, streaming size cap, MIME/PDF signature checks and SHA-256.
 - Isolated PDF text-layer extractor with per-page references and positioned spans. Textless pages remain as review flags; OCR/table reconstruction are not implemented.
 - Curriculum review state machine with MVP verification states, reviewer/administrator command roles, rejection, reprocessing, archival, completeness gates and append-only audit events.
-- D1 migration with review-document and audit-event tables, status/provenance constraints, foreign keys, indexes, append-only triggers and state-sequence validation.
+- D1 migrations for review records, audit events and explicitly provisioned administrator accounts.
 - D1 repository adapter: transactional creation and transitions, optimistic concurrency, single-record loading and bounded paginated status-filtered review queue.
-- CI: TypeScript, Vitest, local SQLite migration smoke tests, Vite production build and Playwright browser tests.
+- Local Cloudflare Workers/D1 integration tests that apply the migrations and exercise real local D1 operations.
+- Cloudflare Access verifier for the signed assertion header, RSA/JWK signature, issuer/audience/time claims and D1-backed role allowlisting.
+- CI includes TypeScript, unit tests, Workers/D1 integration tests, SQLite migration tests, Vite production build and Playwright browser tests.
 
 ## Latest verification
 
-- Passing workflow: https://github.com/ram1234598766-dotcom/AI/actions/runs/46287044233
-- Verified commit: `bd623f768cc677d8c3c6ba25e9b59acd7a9cfff9`.
-- Passed: TypeScript typecheck, **62 unit tests across 9 files**, **8 SQLite migration smoke tests**, production build and **2 Playwright browser tests**.
-- D1 operations currently use a mocked adapter in unit tests and the migration runs against local SQLite; no real D1 integration test has run.
+- Current run: https://github.com/ram1234598766-dotcom/AI/actions/runs/46288818992
+- On commit 1848e664b939ea33131b1c8487e53d7b339386e6, the following steps passed: TypeScript typecheck, 68 unit tests, 8 Workers/D1 integration tests, 9 SQLite migration checks and production build.
+- Chromium installation succeeded; the browser e2e step is still completing in the current run.
+- Unit tests use signed test JWTs and mocked JWKS responses. D1 role lookup and curriculum persistence tests run in the local Workers/Miniflare D1 runtime, not against a remote production database.
 - No official curriculum document has been imported or published.
 
 ## Live preview and deployment distinction
@@ -32,21 +34,24 @@
 - Health: https://smart-learning-assistant.smart-learning-assistant.workers.dev/api/health
 - Both routes were previously browser-checked with HTTP 200.
 - Live preview remains the 0.1.0 Worker. The newer React source has not been deployed.
-- No D1 database or D1 binding is configured. No admin API route is exposed.
+- No Cloudflare D1 database/binding or Access application/policy is configured.
+- No public admin API or admin UI is exposed.
 
 ## Security and operational boundaries
 
-- Review roles are accepted by a pure domain layer only. The caller must supply actor identity from a trusted server-side auth provider; browser-supplied role fields must never be trusted.
-- The D1 repository is an internal module, not an API. Do not expose curriculum admin routes until authentication, authorization, persistent transactional writes, rate limits and audit protections are implemented.
-- The schema migration has been smoke-tested with SQLite foreign keys enabled, but has not been applied to Cloudflare D1.
-- PDF parsing is CPU-intensive and is not exposed through a public Worker route. Cloudflare's Free Worker request CPU budget is not suitable for real curriculum PDF extraction.
+- Cloudflare Access identity is accepted only after cryptographic JWT verification. The verified subject must also match an active D1 role record.
+- A valid Access login alone does not grant a reviewer or administrator role. Accounts are explicitly operator-provisioned; browser-supplied roles and identity claims are never trusted.
+- The auth module is not connected to public routes. Configure the Access application and issuer/audience values, bind a dedicated D1 database, and test the real Access identity before exposing admin operations.
+- The D1 migrations have been tested locally but are not applied to a remote database.
+- PDF parsing is CPU-intensive and is not exposed through a public Worker request route.
 - No curriculum content is automatically approved or published.
 
 ## Next priorities
 
-1. Provision a dedicated development D1 database, configure a non-production binding and apply the migration after confirming the database identity.
-2. Add a real D1 integration test for create → retrieve → extract → validate → approve → publish and stale-write rollback.
-3. Add trusted server-side identity/authorization, then admin API endpoints and review UI.
-4. Add version diff, rollback and curriculum change impact analysis.
-5. Verify the newer React source in a non-production Cloudflare preview while leaving the current 0.1.0 preview unchanged.
-6. Continue with local model catalogue and actual inference.
+1. Provision a dedicated development D1 database and bind it to a non-production environment; apply migrations only after checking the database name and ID.
+2. Configure a Cloudflare Access application and policy, then validate real Access-issued assertions against the configured issuer and audience.
+3. Add a protected admin API that invokes identity/role checks on every request, with CSRF/origin protections and rate limits.
+4. Add operator-only account provisioning and an admin review UI.
+5. Add version diff, rollback and curriculum change impact analysis.
+6. Verify the newer React source in a non-production Cloudflare preview while leaving the existing 0.1.0 preview unchanged.
+7. Continue with local model catalogue and actual inference.
