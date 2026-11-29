@@ -156,7 +156,7 @@ async function createVersion(
     chapters: [
       {
         id: "motion",
-        curriculumId: "cbse-class-11-physics-2026-27",
+        curriculumId,
         title: chapterOneTitle,
         chapterOrder: 1,
         inclusionStatus: "included",
@@ -166,7 +166,7 @@ async function createVersion(
       },
       {
         id: "force",
-        curriculumId: "cbse-class-11-physics-2026-27",
+        curriculumId,
         title: "Force",
         chapterOrder: 2,
         inclusionStatus: "included",
