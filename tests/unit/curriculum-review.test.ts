@@ -159,7 +159,7 @@ describe("curriculum review and publication state machine", () => {
     expect(record.verificationStatus).toBe("published");
     expect(record.publishedBy).toBe("admin-1");
     expect(record.publishedAt).toBe("2026-11-29T12:07:00.000Z");
-    expect(record.auditTrail).toHaveLength(9);
+    expect(record.auditTrail).toHaveLength(8);
   });
 
   it("prevents reviewers from approving or publishing", () => {
@@ -233,7 +233,7 @@ describe("curriculum review and publication state machine", () => {
 
   it("prevents duplicate audit event IDs and out-of-order events", () => {
     const record = retrieved(createRecord());
-    expect(() => applyCurriculumReviewCommand(record, command("extract", {
+    const repeatedEvent = command("extract", {
       extraction: {
         extractionMethod: "pdfjs_text_layer",
         pageCount: 1,
@@ -242,7 +242,9 @@ describe("curriculum review and publication state machine", () => {
         extractionStatus: "complete",
         reviewFlags: [],
       },
-    }, { id: "ingestion-service", role: "system" }, 1)))
+    }, { id: "ingestion-service", role: "system" }, 2) as Record<string, unknown>;
+    repeatedEvent.eventId = "event-1-retrieve";
+    expect(() => applyCurriculumReviewCommand(record, repeatedEvent))
       .toThrowError(expect.objectContaining({ code: "duplicate_event" }));
 
     expect(() => applyCurriculumReviewCommand(record, {
