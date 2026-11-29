@@ -34,7 +34,8 @@
 - React + TypeScript + Vite and Cloudflare Worker entry.
 - Responsive dashboard, curriculum profile, notes, planner, AI-readiness and privacy screens.
 - Local-first persistence and export/clear controls.
-- GitHub Actions passed typecheck, 30 unit tests, production build and 2 Chromium end-to-end checks on the latest commit.
+- GitHub Actions passed typecheck, 37 unit tests across 7 files, production build and 2 Chromium end-to-end checks on November 29, 2026.
+- Latest passing run: https://github.com/ram1234598766-dotcom/AI/actions/runs/46285195657
 
 ### Curriculum model and ingestion — primitives implemented
 
@@ -43,12 +44,14 @@
 - Chapter records require document/page provenance; publication is gated by approval and page validity.
 - Year-to-year comparison identifies added, removed and modified chapter snapshots using stable chapter IDs.
 - Server-side fetch primitive follows redirects manually, checks each destination, limits redirect count, uses a timeout, streams with a byte cap and verifies content type and PDF signature before hashing.
-- The fetch primitive is not exposed as a public route. It requires a future authenticated admin workflow.
-- No PDF text/page extraction, review UI or syllabus data publication exists yet.
+- PDF text-layer extraction preserves each source page number and positioned text spans. Blank/no-text pages remain in the output and cause a partial/review-required result.
+- The fetcher and extractor are not exposed through public routes. No admin authentication, review UI, approval or publication flow is implemented.
+- OCR and table reconstruction are not implemented. No official curriculum documents or chapters have been imported or published.
 
 ### Immediate next steps
 
-1. Add PDF extraction that preserves page numbers and explicit incomplete/failure states.
-2. Build authenticated curriculum administration: submit candidate → fetch → extract → review → approve → publish, with audit records.
-3. Verify React static-asset routing and `/api/health` in a non-production preview; keep the current preview unchanged until that succeeds.
+1. Build authenticated curriculum administration: submit candidate → fetch → extract → review → approve/reject → publish, with reviewer identity and audit records.
+2. Add an explicit version-diff review, rollback and change impact process before publishing extracted material.
+3. Verify React static-asset routing and `/api/health` in a non-production preview; keep the current 0.1.0 preview unchanged until that succeeds.
 4. Implement a verified local-model catalogue and actual inference lifecycle.
+5. Add OCR and structured table extraction via a bounded processing runtime that fits the Cloudflare CPU budget.

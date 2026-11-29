@@ -16,6 +16,7 @@ The live address currently serves the verified 0.1.0 Cloudflare Worker prototype
 - Provenance-first curriculum document and chapter schemas, official-source hostname validation and publication checks.
 - Deterministic year-to-year chapter comparison by stable IDs, with added, removed and modified records.
 - Bounded server-side official-document fetcher: manual redirects, official-host checks on each hop, timeout, streamed size limit, allowed MIME types, PDF signature validation and SHA-256.
+- Isolated PDF text-layer extractor with one-based page references, positioned text spans, byte/page/character limits and explicit partial-extraction flags.
 - Browser-local notes and study planner.
 - Data export and selective local-data clearing.
 - Honest browser capability reporting; local model installation and inference remain marked unavailable.
@@ -40,7 +41,7 @@ npm run build
 npm run test:e2e
 ```
 
-GitHub Actions run 46283725772 passed on November 29, 2026. It passed dependency installation, TypeScript typecheck, 30 unit tests across 6 files, production build and 2 Chromium end-to-end tests.
+GitHub Actions run 46285195657 passed on November 29, 2026. It passed dependency installation, TypeScript typecheck, 37 unit tests across 7 files, production build and 2 Chromium end-to-end tests.
 
 ## Cloudflare
 
@@ -48,6 +49,8 @@ The app uses the Cloudflare Vite plugin, Worker Static Assets and `wrangler.json
 
 ## Not yet implemented
 
-The fetch primitive is not exposed as a route and must only be called by a future authenticated, rate-limited curriculum-admin workflow. PDF page extraction, OCR, human review/approval UI, local model downloads and inference, AI tutor, quizzes, flashcards, image processing, cloud sync, PWA and administration are not complete. No syllabus documents or chapter records have been imported or published.
+The document fetcher and PDF extractor are isolated helpers; neither is exposed as a public route or connected to an administrator interface. Authenticated curriculum administration, human review/approval, OCR, table reconstruction, publication history and rollback are not complete. The live 0.1.0 preview is still separate from the React source. Local model downloads and inference, AI tutor, quizzes, flashcards, image processing, cloud sync and PWA support are also not complete. No syllabus documents or chapter records have been imported or published.
+
+PDF extraction on Cloudflare Workers needs a suitable CPU budget; the Free tier's 10 ms CPU/request is not suitable for real curriculum PDFs. A future admin workflow must use an isolated processing environment or appropriately provisioned job worker.
 
 See [ROADMAP.md](ROADMAP.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [curriculum model](docs/CURRICULUM.md), [ingestion rules](docs/CURRICULUM_INGESTION.md) and [CHANGELOG.md](CHANGELOG.md).

@@ -1,7 +1,8 @@
 # Project Status
 
 **Updated:** 2026-11-29  
-**Repository source:** React foundation + curriculum provenance, comparison and bounded-fetch primitives  
+**Repository source:** React foundation + curriculum provenance, comparison, bounded retrieval and page-preserving PDF text extraction  
+**Latest source commit:** `5e1a7d1003759ff2ae9170f90670ff2dbc958667`  
 **Live preview:** 0.1.0 Cloudflare Worker (separate from this repository source)
 
 ## Repository and access discovery
@@ -19,6 +20,7 @@
 - The deployment record assigned 100% traffic to the uploaded Worker version.
 - Browser checks returned HTTP 200 for both routes.
 - Interaction checks passed for profile save, note creation, task completion, AI-not-ready messaging and temporary-data cleanup.
+- The React source changes described below have not been deployed to this preview; 0.1.0 remains live.
 
 ## Implemented in repository source
 
@@ -31,22 +33,32 @@
 - Curriculum document/chapter schemas with official-source URL validation, provenance and publication-gate checks.
 - Year-to-year chapter comparison by stable IDs, with added, removed and modified chapter sets.
 - Bounded server-side curriculum downloader with manual redirects, destination allowlist checks, timeout, streamed size limit, PDF/plain-text content checks and SHA-256.
-- Unit tests for profile validation, task logic, curriculum provenance, version comparison, ingestion metadata and server-side downloader behavior.
+- PDF text-layer extraction using `unpdf`/serverless PDF.js, with one-based page references, positioned text spans, configurable byte/page/character limits and explicit partial-extraction review flags.
+- Empty/image-only or otherwise textless pages are retained as `no_text_layer`; no OCR or table reconstruction is claimed.
+- Unit tests for profile validation, task logic, curriculum provenance, version comparison, ingestion metadata, downloader behavior and PDF extraction.
 - Playwright smoke tests for note persistence and AI-not-ready labels.
 - GitHub Actions workflow for typecheck, unit tests, production build and Chromium browser tests.
 
 ## Verification status
 
-- Latest passing CI run: https://github.com/ram1234598766-dotcom/AI/actions/runs/46283725772
-- Passed on the current fetcher commit: dependency installation, TypeScript typecheck, 30 Vitest unit tests across 6 files, Vite production build, Playwright Chromium install and 2 end-to-end tests.
-- The fetcher is a server-side module only; it is not wired to any public route or admin interface.
+- Latest passing CI run: https://github.com/ram1234598766-dotcom/AI/actions/runs/46285195657
+- Verified commit: `5e1a7d1003759ff2ae9170f90670ff2dbc958667`.
+- Passed: dependency installation, TypeScript typecheck, **37 Vitest unit tests across 7 files**, Vite production build, Playwright Chromium installation and **2 browser end-to-end tests**.
+- PDF extraction is an isolated server-side helper only. It is not called by a public route or admin interface.
 - The React source has not been deployed to the live Worker; 0.1.0 remains live.
 - No official syllabus documents or curriculum chapter records have been imported or published. The current curriculum code is infrastructure only.
 
+## Important extraction/runtime limitations
+
+- Extraction covers the selectable PDF text layer. It does not perform OCR or reconstruct tables.
+- Pages without text are flagged for human review; this does not automatically classify them as scanned.
+- Cloudflare's Free Workers tier has a 10 ms CPU limit per request. Do not invoke PDF parsing from a public Worker request; select browser/isolated processing or a suitably provisioned job runtime.
+- Extraction is not verification or approval. No extracted curriculum is published automatically.
+
 ## Next priorities
 
-1. Add PDF page extraction with page provenance, explicit incomplete/error states and no automatic publication.
-2. Add an authenticated administrator workflow for candidate submission, fetch scheduling, extraction review, approval and audit history. Do not expose document downloads publicly.
-3. Add a reviewable curriculum version diff and rollback process before any extracted content is published.
-4. Verify built React asset routing and `/api/health` in a non-production preview; keep the current preview unchanged until that succeeds.
-5. Build a verified local-model catalogue with source/licence/size metadata, download consent and actual local inference.
+1. Build an authenticated curriculum administration workflow for candidate submission, scheduling, extraction review, approval/rejection, audit history and safe publication. Do not expose document downloads publicly.
+2. Add a reviewable curriculum version diff, reviewer notes and rollback before any extracted content is published.
+3. Verify the built React static assets and `/api/health` in a non-production Cloudflare preview; keep the current preview unchanged until that succeeds.
+4. Build a verified local-model catalogue with source/licence/size metadata, download consent and actual local inference.
+5. Add OCR and table-aware extraction through a separate bounded processing path, with provenance and review states.
