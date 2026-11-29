@@ -5,13 +5,14 @@ import sqlite3
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "migrations" / "0001_curriculum_review.sql"
+MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 
 class CurriculumReviewMigrationTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.db.execute("PRAGMA foreign_keys = ON")
-        self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
+        for migration in MIGRATIONS:
+            self.db.executescript(migration.read_text(encoding="utf-8"))
 
     def tearDown(self):
         self.db.close()
@@ -32,6 +33,31 @@ class CurriculumReviewMigrationTests(unittest.TestCase):
                VALUES (?,?,'detected','system-worker','system',NULL,'detected',?)""",
             (event_id, document_id, "2026-11-29T12:00:00.000Z"),
         )
+
+    def test_admin_account_roles_are_allowlisted_and_unique(self):
+        self.db.execute(
+            """INSERT INTO curriculum_admin_accounts
+               (access_subject,email,role,is_active,provisioned_by,created_at,updated_at)
+               VALUES ('access-sub-1','Reviewer@Example.com','reviewer',1,'operator','2026-11-29T12:00:00Z','2026-11-29T12:00:00Z')"""
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO curriculum_admin_accounts
+                   (access_subject,email,role,is_active,provisioned_by,created_at,updated_at)
+                   VALUES ('access-sub-2','reviewer@example.com','administrator',1,'operator','2026-11-29T12:00:00Z','2026-11-29T12:00:00Z')"""
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO curriculum_admin_accounts
+                   (access_subject,email,role,is_active,provisioned_by,created_at,updated_at)
+                   VALUES ('access-sub-3','admin@example.com','owner',1,'operator','2026-11-29T12:00:00Z','2026-11-29T12:00:00Z')"""
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO curriculum_admin_accounts
+                   (access_subject,email,role,is_active,provisioned_by,created_at,updated_at)
+                   VALUES ('access-sub-1','other@example.com','reviewer',1,'operator','2026-11-29T12:00:00Z','2026-11-29T12:00:00Z')"""
+            )
 
     def test_tables_and_indexes_exist(self):
         names = {row[0] for row in self.db.execute(
