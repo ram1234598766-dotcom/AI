@@ -59,13 +59,39 @@ class CurriculumReviewMigrationTests(unittest.TestCase):
                    VALUES ('access-sub-1','other@example.com','reviewer',1,'operator','2026-11-29T12:00:00Z','2026-11-29T12:00:00Z')"""
             )
 
+    def test_admin_accounts_enforce_roles_and_unique_identity(self):
+        self.db.execute(
+            """INSERT INTO curriculum_admin_accounts
+               (access_subject,email,role,is_active,provisioned_by,created_at,updated_at)
+               VALUES ('access-sub-1','Reviewer@Example.com','reviewer',1,'operator','2026-11-29T12:00:00Z','2026-11-29T12:00:00Z')"""
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO curriculum_admin_accounts
+                   (access_subject,email,role,is_active,provisioned_by,created_at,updated_at)
+                   VALUES ('access-sub-2','reviewer@example.com','administrator',1,'operator','2026-11-29T12:00:00Z','2026-11-29T12:00:00Z')"""
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO curriculum_admin_accounts
+                   (access_subject,email,role,is_active,provisioned_by,created_at,updated_at)
+                   VALUES ('access-sub-3','owner@example.com','owner',1,'operator','2026-11-29T12:00:00Z','2026-11-29T12:00:00Z')"""
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO curriculum_admin_accounts
+                   (access_subject,email,role,is_active,provisioned_by,created_at,updated_at)
+                   VALUES ('access-sub-1','other@example.com','reviewer',1,'operator','2026-11-29T12:00:00Z','2026-11-29T12:00:00Z')"""
+            )
+
     def test_tables_and_indexes_exist(self):
         names = {row[0] for row in self.db.execute(
             "SELECT name FROM sqlite_master WHERE type IN ('table','index')"
         )}
         for name in (
-            "curriculum_review_documents", "curriculum_review_events",
+            "curriculum_review_documents", "curriculum_review_events", "curriculum_admin_accounts",
             "idx_curriculum_review_status_updated", "idx_curriculum_review_events_document_time",
+            "idx_curriculum_admin_accounts_email",
         ):
             self.assertIn(name, names)
 
