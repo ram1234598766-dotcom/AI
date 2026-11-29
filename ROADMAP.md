@@ -34,9 +34,9 @@
 - React + TypeScript + Vite and Cloudflare Worker entry.
 - Responsive dashboard, curriculum profile, notes, planner, AI-readiness and privacy screens.
 - Local-first persistence and export/clear controls.
-- Latest CI run 46288818992 has passed typecheck, 68 unit tests, 8 Workers/D1 integration tests, 9 SQLite migration tests and the production build. Browser checks are still running: https://github.com/ram1234598766-dotcom/AI/actions/runs/46288818992
+- Latest CI run 46289749487 passed typecheck, 68 unit tests, 14 Workers/D1 integration tests, 9 SQLite migration checks, production build and 2 Chromium end-to-end tests: https://github.com/ram1234598766-dotcom/AI/actions/runs/46289749487
 
-### Curriculum model, extraction, review and persistence — domain/persistence primitives implemented
+### Curriculum model, extraction, review and admin backend — tested modules, not deployed
 
 - Official source catalogue contains CBSE Academic, CBSE and NCERT, as specified in the MVP.
 - Curriculum document/chapter schemas retain source/page provenance; publication is gated by approval and page validity.
@@ -46,15 +46,16 @@
 - Review state machine implements the MVP verification lifecycle, role-aware commands, completeness gates, rejection, reprocessing, archival and append-only audit events.
 - D1 migrations define review documents, audit events and role-provisioned curriculum administrators.
 - D1 repository supports transactional creation/transitions, optimistic concurrency, single-record reads and paginated status-filtered queue reads.
-- Workers Vitest integration tests apply all committed migrations to a local D1 simulator and exercise full lifecycle, stale-write prevention, audit triggers and role lookup.
+- Workers Vitest integration tests apply all migrations to a local D1 simulator and exercise full lifecycle, stale-write prevention, audit triggers, role lookup and protected admin API behavior.
 - Cloudflare Access JWT verification checks signed assertions, RSA/JWK signatures, issuer/audience/time claims. A valid Access session has no role until an operator provisions a corresponding active D1 account.
-- No remote D1 database, Access application/policy, admin API or admin UI exists. The live 0.1.0 preview remains separate. No official syllabus documents or chapters have been imported or published.
+- Internal admin API handler supports queue reads, record details and review actions; every request authenticates, POST writes require same-origin and client-supplied actor fields are rejected.
+- No remote D1 database, Access application/policy, mounted admin API or admin UI exists. The live 0.1.0 preview remains separate. No official syllabus documents or chapters have been imported or published.
 
 ### Immediate next steps
 
 1. Provision a dedicated non-production D1 database and apply migrations only after confirming the resource identity.
 2. Configure a Cloudflare Access application and policy and test real Access-issued tokens against the configured issuer/audience.
-3. Expose a protected admin API only after the above is in place; enforce role checks on every request and add origin/CSRF controls and rate limits.
-4. Build the admin review UI and operator-only role provisioning; add version-diff review, rollback and change impact analysis.
+3. Add deployed rate limits and production request-origin protections, then mount the tested API in a non-production Worker.
+4. Build the admin review UI and operator-only account provisioning; add version-diff review, rollback and change impact analysis.
 5. Verify React static assets and /api/health on a non-production Cloudflare preview; keep the existing 0.1.0 preview unchanged until then.
 6. Implement a verified local-model catalogue and actual inference lifecycle.
