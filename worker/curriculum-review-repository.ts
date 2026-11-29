@@ -2,9 +2,11 @@ import {
   curriculumReviewRecordSchema,
   type CurriculumReviewRecord,
   type CurriculumReviewEvent,
+} from "../src/domain/curriculum-review";
+import {
   type VerificationStatus,
   verificationStatusSchema,
-} from "../src/domain/curriculum-review";
+} from "../src/domain/curriculum";
 
 export type CurriculumReviewPersistenceErrorCode =
   | "invalid_record"

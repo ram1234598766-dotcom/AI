@@ -120,7 +120,7 @@ const documentRow = {
   updated_at: "2026-11-29T12:01:00.000Z",
 };
 
-const eventRow = {
+const detectedEventRow = {
   event_id: "evt-detected",
   event_action: "detected" as const,
   event_actor_id: "system-worker",
@@ -128,6 +128,17 @@ const eventRow = {
   event_from_status: null,
   event_to_status: "detected" as const,
   event_occurred_at: initialAt,
+  event_note: null,
+};
+
+const retrievedEventRow = {
+  event_id: "evt-retrieved",
+  event_action: "retrieve" as const,
+  event_actor_id: "system-worker",
+  event_actor_role: "system" as const,
+  event_from_status: "detected" as const,
+  event_to_status: "retrieved" as const,
+  event_occurred_at: "2026-11-29T12:01:00.000Z",
   event_note: null,
 };
 
@@ -206,17 +217,17 @@ describe("D1 curriculum review persistence adapter", () => {
       bind() { return this; },
       async all<T>() {
         return {
-          results: [{
+          results: [detectedEventRow, retrievedEventRow].map((event) => ({
             ...documentRow,
-            event_id: "evt-detected",
-            event_action: eventRow.event_action,
-            event_actor_id: eventRow.event_actor_id,
-            event_actor_role: eventRow.event_actor_role,
-            event_from_status: eventRow.event_from_status,
-            event_to_status: eventRow.event_to_status,
-            event_occurred_at: eventRow.event_occurred_at,
-            event_note: eventRow.event_note,
-          }] as T[],
+            event_id: event.event_id,
+            event_action: event.event_action,
+            event_actor_id: event.event_actor_id,
+            event_actor_role: event.event_actor_role,
+            event_from_status: event.event_from_status,
+            event_to_status: event.event_to_status,
+            event_occurred_at: event.event_occurred_at,
+            event_note: event.event_note,
+          })) as T[],
         };
       },
     };
@@ -227,8 +238,10 @@ describe("D1 curriculum review persistence adapter", () => {
     const result = await loadCurriculumReviewRecord(db as never, "cbse-doc-1");
     expect(result?.verificationStatus).toBe("retrieved");
     expect(result?.retrieval?.contentSha256).toBe("a".repeat(64));
-    expect(result?.auditTrail).toHaveLength(1);
+    expect(result?.auditTrail).toHaveLength(2);
     expect(result?.auditTrail[0]?.eventId).toBe("evt-detected");
+    expect(result?.auditTrail[1]?.eventId).toBe("evt-retrieved");
+    expect(result?.auditTrail[1]?.toStatus).toBe("retrieved");
   });
 
   it("returns null when a review record does not exist", async () => {
@@ -247,12 +260,12 @@ describe("D1 curriculum review persistence adapter", () => {
           results: [{
             ...documentRow,
             event_id: "evt-detected",
-            event_action: eventRow.event_action,
-            event_actor_id: eventRow.event_actor_id,
-            event_actor_role: eventRow.event_actor_role,
-            event_from_status: null,
+            event_action: retrievedEventRow.event_action,
+            event_actor_id: retrievedEventRow.event_actor_id,
+            event_actor_role: retrievedEventRow.event_actor_role,
+            event_from_status: retrievedEventRow.event_from_status,
             event_to_status: "published",
-            event_occurred_at: initialAt,
+            event_occurred_at: retrievedEventRow.event_occurred_at,
             event_note: null,
           }] as T[],
         };
