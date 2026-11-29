@@ -155,6 +155,34 @@ CREATE INDEX IF NOT EXISTS idx_curriculum_review_events_document_time
 CREATE INDEX IF NOT EXISTS idx_curriculum_review_events_actor_time
   ON curriculum_review_events (actor_id, occurred_at DESC);
 
+CREATE TRIGGER IF NOT EXISTS curriculum_review_events_state_match
+BEFORE INSERT ON curriculum_review_events
+WHEN
+  (SELECT verification_status FROM curriculum_review_documents WHERE id = NEW.document_id) IS NOT NEW.to_status
+  OR (
+    NEW.action = 'detected'
+    AND (
+      NEW.from_status IS NOT NULL
+      OR EXISTS (SELECT 1 FROM curriculum_review_events WHERE document_id = NEW.document_id)
+    )
+  )
+  OR (
+    NEW.action <> 'detected'
+    AND (
+      NEW.from_status IS NULL
+      OR (
+        SELECT to_status
+        FROM curriculum_review_events
+        WHERE document_id = NEW.document_id
+        ORDER BY rowid DESC
+        LIMIT 1
+      ) IS NOT NEW.from_status
+    )
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'curriculum review event does not match the document state');
+END;
+
 CREATE TRIGGER IF NOT EXISTS curriculum_review_events_no_update
 BEFORE UPDATE ON curriculum_review_events
 BEGIN

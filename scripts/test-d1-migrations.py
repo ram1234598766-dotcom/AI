@@ -77,6 +77,28 @@ class CurriculumReviewMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.insert_event(event_id="event-1")
 
+    def test_event_must_match_current_document_and_previous_audit_state(self):
+        self.insert_detected()
+        self.insert_event()
+        self.db.execute(
+            """UPDATE curriculum_review_documents
+               SET verification_status='retrieved', final_url=?, retrieved_at=?,
+                   content_sha256=?, byte_length=1024, content_type='application/pdf'
+               WHERE id='doc-1'""",
+            ("https://cbseacademic.nic.in/curriculum.pdf", "2026-11-29T12:01:00.000Z", "a" * 64),
+        )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "does not match"):
+            self.db.execute(
+                """INSERT INTO curriculum_review_events
+                   (event_id,document_id,action,actor_id,actor_role,from_status,to_status,occurred_at)
+                   VALUES ('bad-event','doc-1','retrieve','admin-1','administrator','extracted','retrieved','2026-11-29T12:01:00.000Z')"""
+            )
+        self.db.execute(
+            """INSERT INTO curriculum_review_events
+               (event_id,document_id,action,actor_id,actor_role,from_status,to_status,occurred_at)
+               VALUES ('good-event','doc-1','retrieve','admin-1','administrator','detected','retrieved','2026-11-29T12:01:00.000Z')"""
+        )
+
     def test_published_state_requires_provenance_and_approval(self):
         self.insert_detected()
         with self.assertRaises(sqlite3.IntegrityError):
