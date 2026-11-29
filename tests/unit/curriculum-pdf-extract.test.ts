@@ -52,9 +52,9 @@ function textPage(value: string): string {
 }
 
 describe("official curriculum PDF text-layer extraction", () => {
-  it("extracts text with one-based page references and positioned text spans", async () => {
+  it("extracts page text with spacing and one-based page references", async () => {
     const bytes = createPdf([
-      textPage("CBSE curriculum page one"),
+      "BT /F1 12 Tf 72 720 Td (CBSE) Tj 40 0 Td (curriculum page one) Tj ET",
       textPage("NCERT curriculum page two"),
     ]);
 
@@ -62,7 +62,7 @@ describe("official curriculum PDF text-layer extraction", () => {
     expect(result.pageCount).toBe(2);
     expect(result.extractionStatus).toBe("complete");
     expect(result.pages.map((page) => page.pageNumber)).toEqual([1, 2]);
-    expect(result.pages[0]?.text).toContain("CBSE curriculum page one");
+    expect(result.pages[0]?.text).toMatch(/CBSE\s+curriculum page one/u);
     expect(result.pages[1]?.text).toContain("NCERT curriculum page two");
     expect(result.pages[0]?.textItems[0]?.x).toBeTypeOf("number");
     expect(result.pages[0]?.status).toBe("text_extracted");
@@ -95,6 +95,12 @@ describe("official curriculum PDF text-layer extraction", () => {
     const bytes = createPdf([textPage("One"), textPage("Two")]);
     await expect(extractCurriculumPdf(bytes, { maxPages: 1 }))
       .rejects.toMatchObject({ code: "too_many_pages" });
+  });
+
+  it("enforces the extracted-character limit", async () => {
+    const bytes = createPdf([textPage("A longer text run")]);
+    await expect(extractCurriculumPdf(bytes, { maxCharacters: 4 }))
+      .rejects.toMatchObject({ code: "text_limit_exceeded" });
   });
 
   it("returns a stable error for malformed PDF content", async () => {

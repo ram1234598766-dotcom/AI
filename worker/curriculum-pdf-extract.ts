@@ -1,4 +1,4 @@
-import { extractTextItems, getDocumentProxy } from "unpdf";
+import { extractText, extractTextItems, getDocumentProxy } from "unpdf";
 import { MAX_CURRICULUM_DOCUMENT_BYTES } from "../src/domain/curriculum-ingestion";
 
 export type CurriculumPdfPageStatus = "text_extracted" | "no_text_layer";
@@ -145,15 +145,27 @@ export async function extractCurriculumPdf(
       );
     }
 
-    const extracted = await extractTextItems(document);
+    // Use PDF.js's text reconstruction for page text so spacing and line
+    // breaks survive when a PDF stores words in separate positioned runs.
+    const extractedText = await extractText(document, { mergePages: false });
+    const pageTexts = Array.isArray(extractedText.text)
+      ? extractedText.text
+      : [extractedText.text];
+    const extractedItems = await extractTextItems(document);
+
     const reviewFlags: string[] = [];
-    if (extracted.totalPages !== pageCount || extracted.items.length !== pageCount) {
+    if (
+      extractedText.totalPages !== pageCount
+      || extractedItems.totalPages !== pageCount
+      || pageTexts.length !== pageCount
+      || extractedItems.items.length !== pageCount
+    ) {
       reviewFlags.push("The parser returned a page count that did not match the PDF page tree.");
     }
 
     let extractedCharacterCount = 0;
     const pages: CurriculumPdfPage[] = Array.from({ length: pageCount }, (_, index) => {
-      const sourceItems = extracted.items[index] ?? [];
+      const sourceItems = extractedItems.items[index] ?? [];
       const textItems: CurriculumPdfTextItem[] = sourceItems.map((item) => ({
         text: item.str,
         x: item.x,
@@ -165,7 +177,9 @@ export async function extractCurriculumPdf(
         direction: item.dir,
         hasLineBreak: item.hasEOL,
       }));
-      const text = buildPageText(textItems);
+      const text = (pageTexts[index] ?? buildPageText(textItems))
+        .replace(/\r\n?/gu, "\n")
+        .trim();
       extractedCharacterCount += text.length;
       if (extractedCharacterCount > maxCharacters) {
         throw new CurriculumPdfExtractionError(
