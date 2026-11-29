@@ -30,7 +30,7 @@ function command(
   type: CurriculumReviewCommand["type"],
   occurredAt: string,
   extra: Record<string, unknown> = {},
-): unknown {
+): Record<string, unknown> {
   return {
     type,
     eventId: "seed-" + crypto.randomUUID(),
