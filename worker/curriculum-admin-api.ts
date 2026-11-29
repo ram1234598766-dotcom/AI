@@ -150,9 +150,20 @@ async function readBoundedJson(request: Request): Promise<unknown> {
 
   let text: string;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(combined);
+    text = new TextDecoder("utf-8").decode(combined);
+    const roundTrip = new TextEncoder().encode(text);
+    const sameBytes = roundTrip.byteLength === combined.byteLength
+      && roundTrip.every((value, index) => value === combined[index]);
+    if (!sameBytes) {
+      throw new CurriculumAdminApiInputError(
+        "invalid_json",
+        400,
+        "The request body must be valid UTF-8 JSON.",
+      );
+    }
     return JSON.parse(text) as unknown;
-  } catch {
+  } catch (error) {
+    if (error instanceof CurriculumAdminApiInputError) throw error;
     throw new CurriculumAdminApiInputError("invalid_json", 400, "The request body must be valid UTF-8 JSON.");
   }
 }
