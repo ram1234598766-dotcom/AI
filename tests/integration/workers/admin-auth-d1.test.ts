@@ -46,7 +46,7 @@ async function makeIdentity(
     },
     true,
     ["sign", "verify"],
-  );
+  ) as CryptoKeyPair;
   const kid = "key-" + subject;
   const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
 
