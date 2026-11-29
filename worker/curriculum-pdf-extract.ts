@@ -128,9 +128,8 @@ export async function extractCurriculumPdf(
   const bytes = new Uint8Array(input.byteLength);
   bytes.set(input);
 
-  let document: Awaited<ReturnType<typeof getDocumentProxy>> | undefined;
   try {
-    document = await getDocumentProxy(bytes, { isEvalSupported: false });
+    const document = await getDocumentProxy(bytes);
     const pageCount = document.numPages;
 
     if (!Number.isSafeInteger(pageCount) || pageCount < 1) {
@@ -205,13 +204,5 @@ export async function extractCurriculumPdf(
       "extraction_failed",
       "The PDF text layer could not be extracted. The source document remains unchanged.",
     );
-  } finally {
-    if (document) {
-      try {
-        await document.destroy();
-      } catch {
-        // Cleanup failure must not turn a successful extraction into publication.
-      }
-    }
   }
 }

@@ -30,7 +30,6 @@ A candidate URL must use HTTPS and resolve to one of the approved CBSE/NCERT hos
 - Extracts the selectable text layer and preserves one record per source page, including pages with no extractable text.
 - Stores text item positions, dimensions, font size, font family and line-break hints so later review can investigate layout and tables.
 - Applies a byte limit, page-count limit and extracted-character limit before returning results.
-- Disables PDF.js JavaScript evaluation support.
 - Pages with no selectable text are marked `no_text_layer`; the overall result becomes `partial` and includes a review flag. This does not prove the page is scanned or blank.
 - OCR is not implemented. Table reconstruction is not implemented; positioned text spans are preserved as evidence for a future table-aware review step.
 - Malformed input produces a stable extraction error. The source bytes are not changed.
