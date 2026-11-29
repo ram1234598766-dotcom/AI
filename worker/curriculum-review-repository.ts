@@ -149,6 +149,12 @@ const insertEventSql = "INSERT INTO curriculum_review_events (" +
   "event_id,document_id,action,actor_id,actor_role,from_status,to_status,occurred_at,note" +
   ") VALUES (?,?,?,?,?,?,?,?,?)";
 
+const insertTransitionEventSql = "INSERT INTO curriculum_review_events (" +
+  "event_id,document_id,action,actor_id,actor_role,from_status,to_status,occurred_at,note" +
+  ") SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (" +
+  "SELECT 1 FROM curriculum_review_documents WHERE id=? AND verification_status=? AND updated_at=?" +
+  ")";
+
 const updateDocumentSql = "UPDATE curriculum_review_documents SET " +
   "title=?,source_url=?,academic_session=?,document_type=?,verification_status=?," +
   "final_url=?,retrieved_at=?,content_sha256=?,byte_length=?,content_type=?," +
@@ -387,7 +393,12 @@ export async function persistCurriculumReviewTransition(
   try {
     const results = await db.batch([
       db.prepare(updateDocumentSql).bind(...updateValues),
-      db.prepare(insertEventSql).bind(...eventValues(event, next.document.id)),
+      db.prepare(insertTransitionEventSql).bind(
+        ...eventValues(event, next.document.id),
+        next.document.id,
+        next.verificationStatus,
+        next.updatedAt,
+      ),
     ]);
 
     if (results.length !== 2 || !results.every(isOneChange)) {
