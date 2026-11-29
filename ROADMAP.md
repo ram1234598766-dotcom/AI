@@ -27,27 +27,26 @@
 | 8. Offline/admin | 17 and 27 | PWA, offline learning, local cache, curriculum admin, review queues, notifications and rollback. | Offline status is truthful; admin actions are authorized and auditable. |
 | 9. Hardening/delivery | 18–20 | Security, privacy, accessibility, performance, browser matrix, tests and deployment. | Acceptance gates pass and deployment is independently verified. |
 
-## Current position
+## Current execution state
 
-### 0.1.0 — deployed and browser-verified
+### Foundation — implemented and CI-verified
 
-- Cloudflare Worker shell and health endpoint.
-- Local profile, notes, planner and local data export/clear controls.
-- Truthful AI-not-ready state and official-source links.
+- React + TypeScript + Vite and Cloudflare Worker entry.
+- Responsive dashboard, curriculum profile, notes, planner, AI-readiness and privacy screens.
+- Local-first persistence and export/clear controls.
+- GitHub Actions has passed typecheck, unit tests, production build and Chromium end-to-end tests.
 
-### 0.2.0 — source scaffolded, build checks pending
+### Curriculum model — first domain slice implemented
 
-- React + TypeScript + Vite.
-- Cloudflare Vite plugin and Worker API entry.
-- Zod profile validation, task helpers, local storage and device capability service.
-- Vitest and Playwright scaffolding.
+- Official source catalogue contains the three portals identified in the MVP specification: CBSE Academic, CBSE and NCERT.
+- Curriculum-document schema checks HTTPS and the approved host list.
+- Chapter records require document/page provenance.
+- Publication checks require approved chapter and document states, matching document IDs, an official source, a verified page count and an in-range page reference.
+- No syllabus documents or chapter records have been imported or published.
 
 ### Immediate next steps
 
-1. Complete dependency installation in a network-enabled environment and create a lockfile.
-2. Generate Worker binding types, then typecheck and run unit tests.
-3. Run production build and Playwright; fix failures.
-4. Verify React static asset routing and `/api/health` in a test deployment.
-5. Only then replace the live prototype.
-6. Begin official CBSE/NCERT document retrieval and review pipeline.
-
+1. Add a safe document-ingestion pipeline for official documents, including size/type/URL validation, content hashes, page extraction and retry states.
+2. Add human review, approval and curriculum version comparison. Automated extraction alone must not publish data.
+3. Verify built React asset routing and `/api/health` in a preview deployment; keep the current preview unchanged until that succeeds.
+4. Implement a verified local-model catalogue and real inference lifecycle.

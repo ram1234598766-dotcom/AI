@@ -7,17 +7,18 @@ A privacy-conscious AI learning workspace initially designed for CBSE/NCERT and 
 - App: https://smart-learning-assistant.smart-learning-assistant.workers.dev/
 - Health: https://smart-learning-assistant.smart-learning-assistant.workers.dev/api/health
 
-The live address currently serves the verified 0.1.0 Cloudflare Worker prototype. The React/TypeScript code in this repository is iteration 0.2.0 and has not replaced the live preview.
+The live address currently serves the verified 0.1.0 Cloudflare Worker prototype. The React/TypeScript code in this repository is iteration 0.2.x and has not replaced the live preview.
 
 ## Implemented in source
 
 - React + TypeScript + Vite interface and Cloudflare Worker entry point.
 - Local curriculum profile with Zod validation.
+- Provenance-first curriculum document and chapter schemas, official-source hostname validation and publication checks.
 - Browser-local notes and study planner.
 - Data export and selective local-data clearing.
 - Honest browser capability reporting; local model installation and inference remain marked unavailable.
-- Official CBSE and NCERT portal links; no invented chapter lists.
-- Vitest unit tests and Playwright smoke-test scaffolding.
+- Official CBSE and NCERT portal links; no syllabus chapter list is fabricated.
+- Vitest unit tests and Playwright browser smoke tests.
 
 ## Local development
 
@@ -37,7 +38,7 @@ npm run build
 npm run test:e2e
 ```
 
-The dependency install and all package-based checks remain unverified in the current build environment because package-registry access timed out. Do not deploy 0.2.0 until these checks pass.
+GitHub Actions run 46282238451 completed successfully on November 29, 2026. It passed dependency installation, TypeScript typecheck, unit tests, production build and Chromium end-to-end tests.
 
 ## Cloudflare
 
@@ -45,6 +46,6 @@ The app uses the Cloudflare Vite plugin, Worker Static Assets and `wrangler.json
 
 ## Not yet implemented
 
-Official curriculum ingestion/approval, local model downloads and actual inference, AI tutor, quizzes, flashcards, document/image processing, cloud sync, PWA and administration are not complete. The UI must not imply otherwise.
+Official curriculum document ingestion and human approval, local model downloads and actual inference, AI tutor, quizzes, flashcards, document/image processing, cloud sync, PWA and administration are not complete. The curriculum source model is implemented, but no syllabus documents or chapter data have been imported or published.
 
-See [ROADMAP.md](ROADMAP.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md) and [CHANGELOG.md](CHANGELOG.md).
+See [ROADMAP.md](ROADMAP.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [curriculum model](docs/CURRICULUM.md) and [CHANGELOG.md](CHANGELOG.md).

@@ -1,13 +1,19 @@
 # Changelog
 
+## 0.2.1 — CI and curriculum provenance (2026-11-29)
+
+- Added GitHub Actions quality gates for typecheck, unit tests, production build and Chromium browser smoke tests.
+- Corrected an unused import found by the first CI run.
+- Added official-source URL validation and source/page provenance gates for curriculum chapter publication.
+- Added tests preventing publication from unapproved, unverified or page-mismatched records.
+
 ## 0.2.0 — React foundation (2026-11-29)
 
 - Added React + TypeScript + Vite application structure.
 - Added Cloudflare Vite plugin and Worker API/static-assets entry.
-- Separated curriculum-profile validation, task logic, local storage and capability detection.
+- Separated curriculum-profile validation, task logic, local storage and device capability detection.
 - Added dashboard, curriculum profile, notes, planner, AI readiness and privacy screens.
 - Added Vitest unit tests and Playwright smoke-test scaffolding.
-- Documented the distinction between the deployed 0.1.0 preview and unverified 0.2.0 source.
 
 ## 0.1.0-preview — 2026-11-29
 
