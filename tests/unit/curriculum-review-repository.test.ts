@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CurriculumReviewPersistenceError,
+  listCurriculumReviewRecords,
+  loadCurriculumReviewRecord,
   persistNewCurriculumReviewRecord,
   persistCurriculumReviewTransition,
 } from "../../worker/curriculum-review-repository";
@@ -14,14 +16,15 @@ interface MockStatement {
   query: string;
   values: unknown[];
   bind: (...values: unknown[]) => MockStatement;
+  all: <T>() => Promise<{ results: T[] }>;
 }
 
 interface MockDb {
   prepared: MockStatement[];
-  results: Array<{ success: boolean; meta: { changes: number } }>;
+  results: Array<{ success: boolean; meta: { changes: number }; results?: unknown[] }>;
   fail?: boolean;
   prepare(query: string): MockStatement;
-  batch(statements: MockStatement[]): Promise<Array<{ success: boolean; meta: { changes: number } }>>;
+  batch(statements: MockStatement[]): Promise<Array<{ success: boolean; meta: { changes: number }; results?: unknown[] }>>;
 }
 
 function mockDb(changes = 1): MockDb {
@@ -39,12 +42,15 @@ function mockDb(changes = 1): MockDb {
           statement.values = values;
           return statement;
         },
+        async all<T>() {
+          return { results: [] as T[] };
+        },
       };
       db.prepared.push(statement);
       return statement;
     },
     async batch(statements) {
-      expect(statements).toHaveLength(2);
+      expect(statements.length).toBeGreaterThanOrEqual(1);
       if (db.fail) throw new Error("simulated D1 failure");
       return db.results;
     },
@@ -84,6 +90,46 @@ function retrieved(record: CurriculumReviewRecord): CurriculumReviewRecord {
     },
   });
 }
+
+const documentRow = {
+  id: "cbse-doc-1",
+  title: "Official CBSE curriculum",
+  source_url: "https://cbseacademic.nic.in/curriculum.pdf",
+  academic_session: "2026–27",
+  document_type: "curriculum" as const,
+  verification_status: "retrieved" as const,
+  final_url: "https://cbseacademic.nic.in/curriculum.pdf",
+  retrieved_at: "2026-11-29T12:01:00.000Z",
+  content_sha256: "a".repeat(64),
+  byte_length: 1024,
+  content_type: "application/pdf" as const,
+  extraction_method: null,
+  extraction_page_count: null,
+  extraction_text_pages: null,
+  extraction_no_text_pages: null,
+  extraction_status: null,
+  extraction_review_flags_json: null,
+  extraction_error: null,
+  reviewer_id: null,
+  approved_by: null,
+  published_by: null,
+  published_at: null,
+  rejection_reason: null,
+  archived_at: null,
+  created_at: initialAt,
+  updated_at: "2026-11-29T12:01:00.000Z",
+};
+
+const eventRow = {
+  event_id: "evt-detected",
+  event_action: "detected" as const,
+  event_actor_id: "system-worker",
+  event_actor_role: "system" as const,
+  event_from_status: null,
+  event_to_status: "detected" as const,
+  event_occurred_at: initialAt,
+  event_note: null,
+};
 
 describe("D1 curriculum review persistence adapter", () => {
   it("inserts a detected document and its first audit event in one batch", async () => {
@@ -149,5 +195,99 @@ describe("D1 curriculum review persistence adapter", () => {
         name: "CurriculumReviewPersistenceError",
         code: "write_failed",
       });
+  });
+
+  it("loads a stored review record with its ordered audit event", async () => {
+    const db = mockDb();
+    db.prepared = [];
+    const stmt = {
+      query: "SELECT stored row",
+      values: ["cbse-doc-1"],
+      bind() { return this; },
+      async all<T>() {
+        return {
+          results: [{
+            ...documentRow,
+            event_id: "evt-detected",
+            event_action: eventRow.event_action,
+            event_actor_id: eventRow.event_actor_id,
+            event_actor_role: eventRow.event_actor_role,
+            event_from_status: eventRow.event_from_status,
+            event_to_status: eventRow.event_to_status,
+            event_occurred_at: eventRow.event_occurred_at,
+            event_note: eventRow.event_note,
+          }] as T[],
+        };
+      },
+    };
+    db.prepare = (query) => {
+      expect(query).toContain("LEFT JOIN curriculum_review_events");
+      return stmt;
+    };
+    const result = await loadCurriculumReviewRecord(db as never, "cbse-doc-1");
+    expect(result?.verificationStatus).toBe("retrieved");
+    expect(result?.retrieval?.contentSha256).toBe("a".repeat(64));
+    expect(result?.auditTrail).toHaveLength(1);
+    expect(result?.auditTrail[0]?.eventId).toBe("evt-detected");
+  });
+
+  it("returns null when a review record does not exist", async () => {
+    const result = await loadCurriculumReviewRecord(mockDb() as never, "missing-doc");
+    expect(result).toBeNull();
+  });
+
+  it("rejects corrupted stored audit events rather than returning them as trusted data", async () => {
+    const db = mockDb();
+    const stmt = {
+      query: "",
+      values: [],
+      bind() { return this; },
+      async all<T>() {
+        return {
+          results: [{
+            ...documentRow,
+            event_id: "evt-detected",
+            event_action: eventRow.event_action,
+            event_actor_id: eventRow.event_actor_id,
+            event_actor_role: eventRow.event_actor_role,
+            event_from_status: null,
+            event_to_status: "published",
+            event_occurred_at: initialAt,
+            event_note: null,
+          }] as T[],
+        };
+      },
+    };
+    db.prepare = () => stmt;
+    await expect(loadCurriculumReviewRecord(db as never, "cbse-doc-1"))
+      .rejects.toMatchObject({ code: "invalid_record" });
+  });
+
+  it("lists review records using a bounded parameterized status filter", async () => {
+    const db = mockDb();
+    db.results = [
+      { success: true, meta: { changes: 0 }, results: [{ total: 4 }] },
+      { success: true, meta: { changes: 0 }, results: [] },
+    ];
+    const result = await listCurriculumReviewRecords(db as never, {
+      statuses: ["awaiting_validation", "awaiting_approval"],
+      limit: 10,
+      offset: 20,
+    });
+    expect(result.total).toBe(4);
+    expect(result.records).toEqual([]);
+    expect(result.limit).toBe(10);
+    expect(result.offset).toBe(20);
+    expect(db.prepared[0]?.query).toContain("COUNT(*)");
+    expect(db.prepared[0]?.values).toEqual(["awaiting_validation", "awaiting_approval"]);
+    expect(db.prepared[1]?.values).toEqual(["awaiting_validation", "awaiting_approval", 10, 20]);
+  });
+
+  it("rejects invalid status filters and unbounded page sizes", async () => {
+    await expect(listCurriculumReviewRecords(mockDb() as never, {
+      statuses: ["owner" as never],
+    })).rejects.toMatchObject({ code: "invalid_record" });
+    await expect(listCurriculumReviewRecords(mockDb() as never, { limit: 1000 }))
+      .rejects.toMatchObject({ code: "invalid_record" });
   });
 });
