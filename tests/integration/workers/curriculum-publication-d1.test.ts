@@ -143,10 +143,12 @@ async function createVersion(
   const createdAt = new Date().toISOString();
   const approvedAt = new Date(Date.now() + 1).toISOString();
 
+  const curriculumKey = "cbse:2026-27:class-11:physics:" + source.id;
+  const curriculumId = "cbse-class-11-physics-2026-27:" + source.id;
   return createApprovedCurriculumVersion({
     id,
-    curriculumKey: "cbse:2026-27:class-11:physics",
-    curriculumId: "cbse-class-11-physics-2026-27",
+    curriculumKey,
+    curriculumId,
     boardId: "cbse",
     academicSession: "2026–27",
     gradeId: "class-11",
