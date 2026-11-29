@@ -49,6 +49,7 @@ export type CurriculumAdminApiErrorCode =
   | "unsupported_content_type"
   | "not_found_record"
   | "conflict"
+  | "unauthorized"
   | "forbidden"
   | "service_unavailable"
   | "internal_error";
@@ -204,11 +205,11 @@ function toDomainCommand(
 
 function mapError(error: unknown): Response {
   if (error instanceof AdminAuthorizationError) {
-    const code = error.code === "identity_not_provisioned" || error.code === "identity_disabled"
-      ? "forbidden"
-      : error.code === "not_configured" || error.code === "jwks_unavailable" || error.code === "database_unavailable"
-        ? "service_unavailable"
-        : "forbidden";
+    const code = error.code === "missing_assertion" || error.code === "invalid_assertion"
+      ? "unauthorized"
+      : error.code === "identity_not_provisioned" || error.code === "identity_disabled"
+        ? "forbidden"
+        : "service_unavailable";
     return errorResponse(error.status, code, error.message);
   }
 

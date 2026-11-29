@@ -333,7 +333,9 @@ describe("curriculum admin API handler", () => {
       fetcher: session.fetcher,
     });
 
+    const missingBody = await missingResponse.json() as { error: { code: string } };
     expect(missingResponse.status).toBe(401);
+    expect(missingBody.error.code).toBe("unauthorized");
     expect(oversizedResponse.status).toBe(413);
   });
 });
