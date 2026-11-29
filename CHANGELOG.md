@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.4 — Bounded curriculum downloader (2026-11-29)
+
+- Added a server-side official-document fetcher with manual redirect handling and destination validation on every hop.
+- Added a timeout, bounded redirect count, streaming byte limit, strict PDF/plain-text MIME checks, PDF signature validation and UTF-8 validation.
+- Added exact-byte SHA-256 metadata.
+- Added mocked-fetch tests for official redirects, off-domain redirect blocking, embedded credentials, size limits, invalid PDF signatures and non-success responses.
+- Kept the downloader out of public routes pending an authenticated and rate-limited curriculum-admin workflow.
+
 ## 0.2.3 — Curriculum ingestion guards (2026-11-29)
 
 - Added candidate document validation against approved official HTTPS CBSE/NCERT hosts.
@@ -7,7 +15,6 @@
 - Added deterministic SHA-256 hashing of retrieved bytes using Web Crypto.
 - Added unit tests for untrusted hosts, redirects, unsupported content types, status failures, size limits and hash correctness.
 - Fixed TypeScript Web Crypto buffer typing discovered by CI.
-- Network retrieval and PDF extraction are not yet implemented.
 
 ## 0.2.2 — Curriculum comparison (2026-11-29)
 

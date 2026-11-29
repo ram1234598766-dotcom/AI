@@ -15,7 +15,7 @@ The live address currently serves the verified 0.1.0 Cloudflare Worker prototype
 - Local curriculum profile with Zod validation.
 - Provenance-first curriculum document and chapter schemas, official-source hostname validation and publication checks.
 - Deterministic year-to-year chapter comparison by stable IDs, with added, removed and modified records.
-- Curriculum-ingestion guards for official HTTPS source URLs, redirect destinations, HTTP status, bounded PDF/plain-text payloads, matching lengths and SHA-256 hashing.
+- Bounded server-side official-document fetcher: manual redirects, official-host checks on each hop, timeout, streamed size limit, allowed MIME types, PDF signature validation and SHA-256.
 - Browser-local notes and study planner.
 - Data export and selective local-data clearing.
 - Honest browser capability reporting; local model installation and inference remain marked unavailable.
@@ -40,7 +40,7 @@ npm run build
 npm run test:e2e
 ```
 
-GitHub Actions run 46283299614 passed on November 29, 2026. It passed dependency installation, TypeScript typecheck, 22 unit tests across 5 files, production build and 2 Chromium end-to-end tests.
+GitHub Actions run 46283725772 passed on November 29, 2026. It passed dependency installation, TypeScript typecheck, 30 unit tests across 6 files, production build and 2 Chromium end-to-end tests.
 
 ## Cloudflare
 
@@ -48,6 +48,6 @@ The app uses the Cloudflare Vite plugin, Worker Static Assets and `wrangler.json
 
 ## Not yet implemented
 
-Actual network retrieval and parsing, PDF page extraction, OCR, human review/approval UI, local model downloads and inference, AI tutor, quizzes, flashcards, document/image processing, cloud sync, PWA and administration are not complete. The current ingestion module only validates metadata supplied by a future bounded fetcher; it does not fetch arbitrary URLs or publish curriculum records.
+The fetch primitive is not exposed as a route and must only be called by a future authenticated, rate-limited curriculum-admin workflow. PDF page extraction, OCR, human review/approval UI, local model downloads and inference, AI tutor, quizzes, flashcards, image processing, cloud sync, PWA and administration are not complete. No syllabus documents or chapter records have been imported or published.
 
 See [ROADMAP.md](ROADMAP.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [curriculum model](docs/CURRICULUM.md), [ingestion rules](docs/CURRICULUM_INGESTION.md) and [CHANGELOG.md](CHANGELOG.md).

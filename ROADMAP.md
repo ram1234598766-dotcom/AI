@@ -34,22 +34,21 @@
 - React + TypeScript + Vite and Cloudflare Worker entry.
 - Responsive dashboard, curriculum profile, notes, planner, AI-readiness and privacy screens.
 - Local-first persistence and export/clear controls.
-- GitHub Actions passed typecheck, 22 unit tests, production build and 2 Chromium end-to-end checks on the latest commit.
+- GitHub Actions passed typecheck, 30 unit tests, production build and 2 Chromium end-to-end checks on the latest commit.
 
-### Curriculum model — domain primitives implemented
+### Curriculum model and ingestion — primitives implemented
 
 - Official source catalogue contains the three portals identified in the MVP specification: CBSE Academic, CBSE and NCERT.
 - Curriculum-document schema checks HTTPS and the approved host list.
-- Chapter records require document/page provenance.
-- Publication checks require approved chapter and document states, matching document IDs, an official source, a verified page count and an in-range page reference.
+- Chapter records require document/page provenance; publication is gated by approval and page validity.
 - Year-to-year comparison identifies added, removed and modified chapter snapshots using stable chapter IDs.
-- Ingestion metadata guard checks the candidate and final URLs, HTTP status, PDF/plain-text content type, declared/actual size and SHA-256 hash.
-- No network fetcher, PDF text extraction, review UI or syllabus data publication exists yet.
+- Server-side fetch primitive follows redirects manually, checks each destination, limits redirect count, uses a timeout, streams with a byte cap and verifies content type and PDF signature before hashing.
+- The fetch primitive is not exposed as a public route. It requires a future authenticated admin workflow.
+- No PDF text/page extraction, review UI or syllabus data publication exists yet.
 
 ### Immediate next steps
 
-1. Implement a bounded official-document fetcher that disables automatic redirects, validates every redirect destination and enforces streaming size limits.
-2. Add PDF page extraction and source-page metadata, marking incomplete extraction rather than silently losing tables or sections.
-3. Add human review, approval, version history and rollback. Automated extraction alone must not publish data.
-4. Verify built React asset routing and `/api/health` in a non-production preview; keep the current preview unchanged until that succeeds.
-5. Implement a verified local-model catalogue and real inference lifecycle.
+1. Add PDF extraction that preserves page numbers and explicit incomplete/failure states.
+2. Build authenticated curriculum administration: submit candidate → fetch → extract → review → approve → publish, with audit records.
+3. Verify React static-asset routing and `/api/health` in a non-production preview; keep the current preview unchanged until that succeeds.
+4. Implement a verified local-model catalogue and actual inference lifecycle.
