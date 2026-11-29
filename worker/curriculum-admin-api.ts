@@ -46,11 +46,23 @@ export type CurriculumAdminApiErrorCode =
   | "cross_origin_request"
   | "invalid_json"
   | "body_too_large"
+  | "unsupported_content_type"
   | "not_found_record"
   | "conflict"
   | "forbidden"
   | "service_unavailable"
   | "internal_error";
+
+export class CurriculumAdminApiInputError extends Error {
+  constructor(
+    public readonly code: "cross_origin_request" | "invalid_json" | "body_too_large" | "unsupported_content_type",
+    public readonly status: 400 | 403 | 413 | 415,
+    message: string,
+  ) {
+    super(message);
+    this.name = "CurriculumAdminApiInputError";
+  }
+}
 
 function jsonResponse(body: unknown, status = 200, extraHeaders: HeadersInit = {}): Response {
   const headers = new Headers(extraHeaders);
@@ -70,36 +82,42 @@ function errorResponse(
   return jsonResponse({ error: { code, message } }, status, headers);
 }
 
-function parsePositiveInteger(value: string | null, fallback: number, maximum: number): number | null {
+function parseIntegerParam(value: string | null, fallback: number, minimum: number, maximum: number): number | null {
   if (value === null) return fallback;
   if (!/^(0|[1-9][0-9]*)$/u.test(value)) return null;
   const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed > maximum) return null;
+  if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) return null;
   return parsed;
 }
 
 async function readBoundedJson(request: Request): Promise<unknown> {
   const contentType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
   if (contentType !== "application/json") {
-    throw new AdminAuthorizationError(
-      "invalid_assertion",
-      401,
-      "The request content type is not accepted.",
+    throw new CurriculumAdminApiInputError(
+      "unsupported_content_type",
+      415,
+      "The request must use application/json.",
     );
   }
 
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
     if (!/^(0|[1-9][0-9]*)$/u.test(declaredLength) || Number(declaredLength) > MAX_JSON_BODY_BYTES) {
-      throw new RangeError("body_too_large");
+      throw new CurriculumAdminApiInputError(
+        "body_too_large",
+        413,
+        "The request body exceeds the permitted size.",
+      );
     }
   }
 
-  if (!request.body) throw new SyntaxError("empty_body");
+  if (!request.body) {
+    throw new CurriculumAdminApiInputError("invalid_json", 400, "A JSON body is required.");
+  }
+
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-
   try {
     while (true) {
       const part = await reader.read();
@@ -107,7 +125,11 @@ async function readBoundedJson(request: Request): Promise<unknown> {
       total += part.value.byteLength;
       if (total > MAX_JSON_BODY_BYTES) {
         await reader.cancel();
-        throw new RangeError("body_too_large");
+        throw new CurriculumAdminApiInputError(
+          "body_too_large",
+          413,
+          "The request body exceeds the permitted size.",
+        );
       }
       chunks.push(part.value);
     }
@@ -115,7 +137,10 @@ async function readBoundedJson(request: Request): Promise<unknown> {
     reader.releaseLock();
   }
 
-  if (total === 0) throw new SyntaxError("empty_body");
+  if (total === 0) {
+    throw new CurriculumAdminApiInputError("invalid_json", 400, "A JSON body is required.");
+  }
+
   const combined = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
@@ -123,8 +148,13 @@ async function readBoundedJson(request: Request): Promise<unknown> {
     offset += chunk.byteLength;
   }
 
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(combined);
-  return JSON.parse(text) as unknown;
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(combined);
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new CurriculumAdminApiInputError("invalid_json", 400, "The request body must be valid UTF-8 JSON.");
+  }
 }
 
 function toDomainCommand(
@@ -171,31 +201,30 @@ function mapError(error: unknown): Response {
     return errorResponse(error.status, code, error.message);
   }
 
+  if (error instanceof CurriculumAdminApiInputError) {
+    return errorResponse(error.status, error.code, error.message);
+  }
+
   if (error instanceof CurriculumReviewError) {
     if (error.code === "forbidden") return errorResponse(403, "forbidden", error.message);
-    if (error.code === "invalid_transition" || error.code === "incomplete_extraction"
-      || error.code === "duplicate_event") {
+    if (
+      error.code === "invalid_transition"
+      || error.code === "incomplete_extraction"
+      || error.code === "duplicate_event"
+    ) {
       return errorResponse(409, "conflict", error.message);
     }
     return errorResponse(400, "invalid_request", error.message);
   }
 
   if (error instanceof CurriculumReviewPersistenceError) {
-    if (error.code === "write_conflict") {
-      return errorResponse(409, "conflict", error.message);
-    }
+    if (error.code === "write_conflict") return errorResponse(409, "conflict", error.message);
     if (error.code === "invalid_transition" || error.code === "invalid_record") {
       return errorResponse(400, "invalid_request", error.message);
     }
     return errorResponse(503, "service_unavailable", "Curriculum review storage is temporarily unavailable.");
   }
 
-  if (error instanceof RangeError && error.message === "body_too_large") {
-    return errorResponse(413, "body_too_large", "The request body exceeds the permitted size.");
-  }
-  if (error instanceof SyntaxError) {
-    return errorResponse(400, "invalid_json", "The request body must be valid JSON.");
-  }
   return errorResponse(500, "internal_error", "The curriculum review request could not be completed.");
 }
 
@@ -204,9 +233,8 @@ function routeSegments(pathname: string): string[] | null {
   if (pathname === prefix) return [];
   if (!pathname.startsWith(prefix + "/")) return null;
 
-  const raw = pathname.slice(prefix.length + 1).split("/");
   try {
-    return raw.map((segment) => decodeURIComponent(segment));
+    return pathname.slice(prefix.length + 1).split("/").map((segment) => decodeURIComponent(segment));
   } catch {
     return [];
   }
@@ -220,16 +248,17 @@ function verifySameOriginWrite(request: Request): void {
   const origin = request.headers.get("origin");
   const requestOrigin = new URL(request.url).origin;
   if (!origin || origin !== requestOrigin) {
-    throw new AdminAuthorizationError(
-      "invalid_assertion",
+    throw new CurriculumAdminApiInputError(
+      "cross_origin_request",
       403,
       "Cross-origin curriculum administration writes are not allowed.",
     );
   }
+
   const fetchSite = request.headers.get("sec-fetch-site");
   if (fetchSite !== null && fetchSite !== "same-origin") {
-    throw new AdminAuthorizationError(
-      "invalid_assertion",
+    throw new CurriculumAdminApiInputError(
+      "cross_origin_request",
       403,
       "Cross-site curriculum administration writes are not allowed.",
     );
@@ -263,12 +292,16 @@ export async function handleCurriculumAdminApiRequest(
       }
 
       const url = new URL(request.url);
-      const limit = parsePositiveInteger(url.searchParams.get("limit"), 25, MAX_PAGE_SIZE);
-      const offset = parsePositiveInteger(url.searchParams.get("offset"), 0, 10_000_000);
+      const limit = parseIntegerParam(url.searchParams.get("limit"), 25, 1, MAX_PAGE_SIZE);
+      const offset = parseIntegerParam(url.searchParams.get("offset"), 0, 0, 10_000_000);
       const statuses = url.searchParams.getAll("status");
 
-      if (limit === null || offset === null || statuses.length > 11
-        || (statuses.length > 0 && !verificationStatusSchema.array().safeParse(statuses).success)) {
+      if (
+        limit === null
+        || offset === null
+        || statuses.length > 11
+        || (statuses.length > 0 && !verificationStatusSchema.array().safeParse(statuses).success)
+      ) {
         return errorResponse(400, "invalid_request", "The review queue filters are invalid.");
       }
 
