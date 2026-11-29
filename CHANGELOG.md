@@ -4,8 +4,9 @@
 
 - Added candidate document validation against approved official HTTPS CBSE/NCERT hosts.
 - Added post-retrieval metadata checks for redirect destination, HTTP status, PDF/plain-text MIME type, actual and declared byte length and configurable size cap.
-- Added deterministic SHA-256 hashing of retrieved bytes.
+- Added deterministic SHA-256 hashing of retrieved bytes using Web Crypto.
 - Added unit tests for untrusted hosts, redirects, unsupported content types, status failures, size limits and hash correctness.
+- Fixed TypeScript Web Crypto buffer typing discovered by CI.
 - Network retrieval and PDF extraction are not yet implemented.
 
 ## 0.2.2 — Curriculum comparison (2026-11-29)

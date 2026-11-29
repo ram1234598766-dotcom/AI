@@ -34,7 +34,7 @@
 - React + TypeScript + Vite and Cloudflare Worker entry.
 - Responsive dashboard, curriculum profile, notes, planner, AI-readiness and privacy screens.
 - Local-first persistence and export/clear controls.
-- GitHub Actions has passed typecheck, 15 unit tests, production build and 2 Chromium end-to-end checks on the previous curriculum-comparison commit.
+- GitHub Actions passed typecheck, 22 unit tests, production build and 2 Chromium end-to-end checks on the latest commit.
 
 ### Curriculum model — domain primitives implemented
 

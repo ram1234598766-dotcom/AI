@@ -37,15 +37,14 @@
 
 ## Verification status
 
-- Latest passing CI run before ingestion guards: https://github.com/ram1234598766-dotcom/AI/actions/runs/46282866638
-- That run passed dependency installation, TypeScript typecheck, 15 Vitest unit tests across 4 files, Vite production build, Playwright Chromium install and 2 end-to-end tests.
-- The ingestion guard module and its tests are in the current commit and await their own CI result.
+- Latest passing CI run: https://github.com/ram1234598766-dotcom/AI/actions/runs/46283299614
+- Passed on the current `main` commit: dependency installation, TypeScript typecheck, 22 Vitest unit tests across 5 files, Vite production build, Playwright Chromium install and 2 end-to-end tests.
 - The React source has not been deployed to the live Worker; 0.1.0 remains live.
 - No official syllabus documents or curriculum chapter records have been imported or published. The current curriculum code is infrastructure only.
 
 ## Next priorities
 
-1. Implement a bounded official-document fetcher that disables automatic redirect following, validates every Location hop against the CBSE/NCERT allowlist, enforces a streamed size limit and records HTTP/content metadata.
+1. Implement a bounded official-document fetcher that disables automatic redirect following, validates every `Location` hop against the CBSE/NCERT allowlist, enforces a streamed size limit and records HTTP/content metadata.
 2. Add PDF text/page extraction with page provenance, explicit incomplete/error states and no automatic publication.
 3. Add human review, approval and curriculum version audit history before any extracted record is published.
 4. Verify built React asset routing and `/api/health` in a non-production preview; keep the current preview unchanged until that succeeds.

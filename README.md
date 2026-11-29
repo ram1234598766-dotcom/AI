@@ -40,7 +40,7 @@ npm run build
 npm run test:e2e
 ```
 
-GitHub Actions run 46282866638 passed on November 29, 2026: dependency installation, TypeScript typecheck, 15 unit tests, production build and 2 Chromium end-to-end tests. The later ingestion-guard commit is awaiting its own CI run.
+GitHub Actions run 46283299614 passed on November 29, 2026. It passed dependency installation, TypeScript typecheck, 22 unit tests across 5 files, production build and 2 Chromium end-to-end tests.
 
 ## Cloudflare
 
