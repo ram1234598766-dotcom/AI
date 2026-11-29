@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.5 — Page-preserving PDF text extraction (2026-11-29)
+
+- Added the MIT-licensed `unpdf` serverless PDF.js adapter for curriculum PDFs.
+- Extracts the selectable text layer while preserving one-based PDF page references and positioned text spans.
+- Marks pages with no selectable text and returns an explicit partial-extraction review flag instead of dropping those pages.
+- Enforces byte, page-count and extracted-character limits; rejects invalid signatures and malformed PDFs.
+- Kept extraction out of public Worker routes and approval/publication workflows. OCR and table reconstruction remain unimplemented.
+
 ## 0.2.4 — Bounded curriculum downloader (2026-11-29)
 
 - Added a server-side official-document fetcher with manual redirect handling and destination validation on every hop.
