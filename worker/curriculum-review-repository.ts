@@ -443,14 +443,11 @@ export async function listCurriculumReviewRecords(
 ): Promise<CurriculumReviewListResult> {
   const limit = options.limit ?? 25;
   const offset = options.offset ?? 0;
-  const parsedStatuses = options.statuses === undefined
-    ? undefined
-    : verificationStatusSchema.array().max(11).safeParse(options.statuses);
 
   if (
     !Number.isSafeInteger(limit) || limit < 1 || limit > 100
     || !Number.isSafeInteger(offset) || offset < 0
-    || (parsedStatuses !== undefined && !parsedStatuses.success)
+    || (options.statuses !== undefined && options.statuses.length > 11)
   ) {
     throw new CurriculumReviewPersistenceError(
       "invalid_record",
@@ -458,11 +455,23 @@ export async function listCurriculumReviewRecords(
     );
   }
 
-  const statuses = parsedStatuses?.success ? [...new Set(parsedStatuses.data)] : [];
-  const where = statuses.length > 0
-    ? "WHERE d.verification_status IN (" + statuses.map(() => "?").join(",") + ")"
+  const statuses: VerificationStatus[] = [];
+  for (const candidate of options.statuses ?? []) {
+    const parsedStatus = verificationStatusSchema.safeParse(candidate);
+    if (!parsedStatus.success) {
+      throw new CurriculumReviewPersistenceError(
+        "invalid_record",
+        "The curriculum review queue contains an unsupported status.",
+      );
+    }
+    statuses.push(parsedStatus.data);
+  }
+
+  const uniqueStatuses = [...new Set(statuses)];
+  const where = uniqueStatuses.length > 0
+    ? "WHERE d.verification_status IN (" + uniqueStatuses.map(() => "?").join(",") + ")"
     : "";
-  const filterValues: DbValue[] = statuses;
+  const filterValues: DbValue[] = uniqueStatuses.map((status) => status);
   const countSql = `SELECT COUNT(*) AS total FROM curriculum_review_documents d ${where}`;
   const pageSql = `
     SELECT d.*,
@@ -478,7 +487,7 @@ export async function listCurriculumReviewRecords(
     LEFT JOIN curriculum_review_events e ON e.document_id = d.id
     WHERE d.id IN (
       SELECT id FROM curriculum_review_documents
-      ${statuses.length > 0 ? "WHERE verification_status IN (" + statuses.map(() => "?").join(",") + ")" : ""}
+      ${uniqueStatuses.length > 0 ? "WHERE verification_status IN (" + uniqueStatuses.map(() => "?").join(",") + ")" : ""}
       ORDER BY updated_at DESC, id ASC
       LIMIT ? OFFSET ?
     )
