@@ -10,6 +10,7 @@ MIGRATION = ROOT / "migrations" / "0001_curriculum_review.sql"
 class CurriculumReviewMigrationTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
         self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
 
     def tearDown(self):
@@ -104,6 +105,13 @@ class CurriculumReviewMigrationTests(unittest.TestCase):
 
     def test_failure_rejection_and_archive_require_reasons(self):
         self.insert_detected()
+        self.db.execute(
+            """UPDATE curriculum_review_documents
+               SET verification_status='retrieved', final_url=?, retrieved_at=?,
+                   content_sha256=?, byte_length=1024, content_type='application/pdf'
+               WHERE id='doc-1'""",
+            ("https://cbseacademic.nic.in/curriculum.pdf", "2026-11-29T12:01:00.000Z", "a" * 64),
+        )
         for statement in (
             "UPDATE curriculum_review_documents SET verification_status='extraction_failed' WHERE id='doc-1'",
             "UPDATE curriculum_review_documents SET verification_status='rejected' WHERE id='doc-1'",
