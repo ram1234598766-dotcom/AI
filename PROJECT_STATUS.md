@@ -1,64 +1,52 @@
 # Project Status
 
 **Updated:** 2026-11-29  
-**Repository source:** React foundation + curriculum provenance, comparison, bounded retrieval and page-preserving PDF text extraction  
-**Latest source commit:** `5e1a7d1003759ff2ae9170f90670ff2dbc958667`  
-**Live preview:** 0.1.0 Cloudflare Worker (separate from this repository source)
-
-## Repository and access discovery
-
-- Target: `ram1234598766-dotcom/AI`; repository was initially empty and push permission was confirmed.
-- Source tree and roadmap are committed to the `main` branch.
-- Cloudflare Workers.dev namespace and `smart-learning-assistant` Worker were created.
-- R2 was not enabled; no R2 dependency is used.
-- D1 and custom domains were empty during initial discovery.
-
-## Live 0.1.0 preview
-
-- App: https://smart-learning-assistant.smart-learning-assistant.workers.dev/
-- Health: https://smart-learning-assistant.smart-learning-assistant.workers.dev/api/health
-- The deployment record assigned 100% traffic to the uploaded Worker version.
-- Browser checks returned HTTP 200 for both routes.
-- Interaction checks passed for profile save, note creation, task completion, AI-not-ready messaging and temporary-data cleanup.
-- The React source changes described below have not been deployed to this preview; 0.1.0 remains live.
+**Latest code commit:** `bd623f768cc677d8c3c6ba25e9b59acd7a9cfff9`  
+**Latest passing CI:** https://github.com/ram1234598766-dotcom/AI/actions/runs/46287044233  
+**Live preview:** 0.1.0 Cloudflare Worker (separate from the React repository source)
 
 ## Implemented in repository source
 
-- React + TypeScript + Vite app shell and responsive screens.
-- Cloudflare Vite plugin configuration and Worker API/static-assets entry point.
-- Zod curriculum-profile validation and typed task helpers.
-- Browser-local profile, notes and planner persistence.
-- Local-data export and clear operations.
-- Browser capability reporting without falsely declaring model readiness.
-- Curriculum document/chapter schemas with official-source URL validation, provenance and publication-gate checks.
-- Year-to-year chapter comparison by stable IDs, with added, removed and modified chapter sets.
-- Bounded server-side curriculum downloader with manual redirects, destination allowlist checks, timeout, streamed size limit, PDF/plain-text content checks and SHA-256.
-- PDF text-layer extraction using `unpdf`/serverless PDF.js, with one-based page references, positioned text spans, configurable byte/page/character limits and explicit partial-extraction review flags.
-- Empty/image-only or otherwise textless pages are retained as `no_text_layer`; no OCR or table reconstruction is claimed.
-- Unit tests for profile validation, task logic, curriculum provenance, version comparison, ingestion metadata, downloader behavior and PDF extraction.
-- Playwright smoke tests for note persistence and AI-not-ready labels.
-- GitHub Actions workflow for typecheck, unit tests, production build and Chromium browser tests.
+- React + TypeScript + Vite dashboard, curriculum profile, notes, planner and local-first data controls.
+- Browser capability reporting without falsely marking an AI model as installed or inference-ready.
+- Official CBSE/NCERT source validation, curriculum document/chapter provenance and publication checks.
+- Year-to-year curriculum snapshot comparison by stable IDs.
+- Bounded official-document fetcher with manually validated redirects, streaming size cap, MIME/PDF signature checks and SHA-256.
+- Isolated PDF text-layer extractor with per-page references and positioned spans. Textless pages remain as review flags; OCR/table reconstruction are not implemented.
+- Curriculum review state machine with MVP verification states, reviewer/administrator command roles, rejection, reprocessing, archival, completeness gates and append-only audit events.
+- D1 migration with review-document and audit-event tables, status/provenance constraints, foreign keys, indexes, append-only triggers and state-sequence validation.
+- D1 repository adapter: transactional creation and transitions, optimistic concurrency, single-record loading and bounded paginated status-filtered review queue.
+- CI: TypeScript, Vitest, local SQLite migration smoke tests, Vite production build and Playwright browser tests.
 
-## Verification status
+## Latest verification
 
-- Latest passing CI run: https://github.com/ram1234598766-dotcom/AI/actions/runs/46285195657
-- Verified commit: `5e1a7d1003759ff2ae9170f90670ff2dbc958667`.
-- Passed: dependency installation, TypeScript typecheck, **37 Vitest unit tests across 7 files**, Vite production build, Playwright Chromium installation and **2 browser end-to-end tests**.
-- PDF extraction is an isolated server-side helper only. It is not called by a public route or admin interface.
-- The React source has not been deployed to the live Worker; 0.1.0 remains live.
-- No official syllabus documents or curriculum chapter records have been imported or published. The current curriculum code is infrastructure only.
+- Passing workflow: https://github.com/ram1234598766-dotcom/AI/actions/runs/46287044233
+- Verified commit: `bd623f768cc677d8c3c6ba25e9b59acd7a9cfff9`.
+- Passed: TypeScript typecheck, **62 unit tests across 9 files**, **8 SQLite migration smoke tests**, production build and **2 Playwright browser tests**.
+- D1 operations currently use a mocked adapter in unit tests and the migration runs against local SQLite; no real D1 integration test has run.
+- No official curriculum document has been imported or published.
 
-## Important extraction/runtime limitations
+## Live preview and deployment distinction
 
-- Extraction covers the selectable PDF text layer. It does not perform OCR or reconstruct tables.
-- Pages without text are flagged for human review; this does not automatically classify them as scanned.
-- Cloudflare's Free Workers tier has a 10 ms CPU limit per request. Do not invoke PDF parsing from a public Worker request; select browser/isolated processing or a suitably provisioned job runtime.
-- Extraction is not verification or approval. No extracted curriculum is published automatically.
+- App: https://smart-learning-assistant.smart-learning-assistant.workers.dev/
+- Health: https://smart-learning-assistant.smart-learning-assistant.workers.dev/api/health
+- Both routes were previously browser-checked with HTTP 200.
+- Live preview remains the 0.1.0 Worker. The newer React source has not been deployed.
+- No D1 database or D1 binding is configured. No admin API route is exposed.
+
+## Security and operational boundaries
+
+- Review roles are accepted by a pure domain layer only. The caller must supply actor identity from a trusted server-side auth provider; browser-supplied role fields must never be trusted.
+- The D1 repository is an internal module, not an API. Do not expose curriculum admin routes until authentication, authorization, persistent transactional writes, rate limits and audit protections are implemented.
+- The schema migration has been smoke-tested with SQLite foreign keys enabled, but has not been applied to Cloudflare D1.
+- PDF parsing is CPU-intensive and is not exposed through a public Worker route. Cloudflare's Free Worker request CPU budget is not suitable for real curriculum PDF extraction.
+- No curriculum content is automatically approved or published.
 
 ## Next priorities
 
-1. Build an authenticated curriculum administration workflow for candidate submission, scheduling, extraction review, approval/rejection, audit history and safe publication. Do not expose document downloads publicly.
-2. Add a reviewable curriculum version diff, reviewer notes and rollback before any extracted content is published.
-3. Verify the built React static assets and `/api/health` in a non-production Cloudflare preview; keep the current preview unchanged until that succeeds.
-4. Build a verified local-model catalogue with source/licence/size metadata, download consent and actual local inference.
-5. Add OCR and table-aware extraction through a separate bounded processing path, with provenance and review states.
+1. Provision a dedicated development D1 database, configure a non-production binding and apply the migration after confirming the database identity.
+2. Add a real D1 integration test for create → retrieve → extract → validate → approve → publish and stale-write rollback.
+3. Add trusted server-side identity/authorization, then admin API endpoints and review UI.
+4. Add version diff, rollback and curriculum change impact analysis.
+5. Verify the newer React source in a non-production Cloudflare preview while leaving the current 0.1.0 preview unchanged.
+6. Continue with local model catalogue and actual inference.

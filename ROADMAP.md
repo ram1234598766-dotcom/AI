@@ -34,24 +34,26 @@
 - React + TypeScript + Vite and Cloudflare Worker entry.
 - Responsive dashboard, curriculum profile, notes, planner, AI-readiness and privacy screens.
 - Local-first persistence and export/clear controls.
-- GitHub Actions passed typecheck, 37 unit tests across 7 files, production build and 2 Chromium end-to-end checks on November 29, 2026.
-- Latest passing run: https://github.com/ram1234598766-dotcom/AI/actions/runs/46285195657
+- Latest CI run passed typecheck, 62 unit tests, 8 SQLite migration tests, production build and 2 Chromium end-to-end checks: https://github.com/ram1234598766-dotcom/AI/actions/runs/46287044233
 
-### Curriculum model and ingestion — primitives implemented
+### Curriculum model, extraction, review and persistence — primitives implemented
 
-- Official source catalogue contains the three portals identified in the MVP specification: CBSE Academic, CBSE and NCERT.
-- Curriculum-document schema checks HTTPS and the approved host list.
-- Chapter records require document/page provenance; publication is gated by approval and page validity.
+- Official source catalogue contains CBSE Academic, CBSE and NCERT, as specified in the MVP.
+- Curriculum document/chapter schemas retain source/page provenance; publication is gated by approval and page validity.
 - Year-to-year comparison identifies added, removed and modified chapter snapshots using stable chapter IDs.
-- Server-side fetch primitive follows redirects manually, checks each destination, limits redirect count, uses a timeout, streams with a byte cap and verifies content type and PDF signature before hashing.
-- PDF text-layer extraction preserves each source page number and positioned text spans. Blank/no-text pages remain in the output and cause a partial/review-required result.
-- The fetcher and extractor are not exposed through public routes. No admin authentication, review UI, approval or publication flow is implemented.
-- OCR and table reconstruction are not implemented. No official curriculum documents or chapters have been imported or published.
+- Server-side fetcher follows redirects manually, checks every destination, bounds the download, verifies content type and PDF signature, and hashes exact bytes.
+- PDF text-layer extraction preserves every source page and positioned text spans. Pages without selectable text stay in the result with explicit review flags; OCR and table reconstruction remain unimplemented.
+- Review state machine implements the MVP verification lifecycle, role-aware commands, completeness gates, rejection, reprocessing, archival and append-only audit events.
+- D1 migration defines durable review-document and audit-event tables, constraints, indexes and triggers for immutable, correctly sequenced events.
+- D1 repository module supports transactional creation/transitions, optimistic concurrency, single-record reads and paginated status-filtered queue reads.
+- Migration is tested against local SQLite; D1 repository unit tests use mocked D1. No real remote D1 database exists or is bound yet.
+- No login, Cloudflare Access/JWT validation, role provisioning, public admin API, admin UI or curriculum publication endpoint exists. No official syllabus documents or chapters have been imported or published.
 
 ### Immediate next steps
 
-1. Build authenticated curriculum administration: submit candidate → fetch → extract → review → approve/reject → publish, with reviewer identity and audit records.
-2. Add an explicit version-diff review, rollback and change impact process before publishing extracted material.
-3. Verify React static-asset routing and `/api/health` in a non-production preview; keep the current 0.1.0 preview unchanged until that succeeds.
-4. Implement a verified local-model catalogue and actual inference lifecycle.
-5. Add OCR and structured table extraction via a bounded processing runtime that fits the Cloudflare CPU budget.
+1. Provision a dedicated non-production D1 database and bind it explicitly; apply the migration only after checking the database name and ID.
+2. Add real D1 integration tests for complete lifecycle transitions, rollback on failed audit insert and stale-write behavior.
+3. Add trusted server-side identity, role provisioning, rate limits and authorization before any admin endpoint is exposed.
+4. Build the admin review UI and version-diff view; include reviewer notes, rollback and change impact analysis.
+5. Verify React static assets and `/api/health` on a non-production Cloudflare preview; keep the existing 0.1.0 preview unchanged until then.
+6. Implement a verified local-model catalogue and actual inference lifecycle.
