@@ -34,19 +34,20 @@
 - React + TypeScript + Vite and Cloudflare Worker entry.
 - Responsive dashboard, curriculum profile, notes, planner, AI-readiness and privacy screens.
 - Local-first persistence and export/clear controls.
-- GitHub Actions has passed typecheck, unit tests, production build and Chromium end-to-end tests.
+- GitHub Actions passed typecheck, unit tests, production build and Chromium end-to-end checks on the foundation/provenance commits.
 
-### Curriculum model — first domain slice implemented
+### Curriculum model — domain primitives implemented
 
 - Official source catalogue contains the three portals identified in the MVP specification: CBSE Academic, CBSE and NCERT.
 - Curriculum-document schema checks HTTPS and the approved host list.
 - Chapter records require document/page provenance.
 - Publication checks require approved chapter and document states, matching document IDs, an official source, a verified page count and an in-range page reference.
+- Year-to-year comparison identifies added, removed and modified chapter snapshots using stable chapter IDs.
 - No syllabus documents or chapter records have been imported or published.
 
 ### Immediate next steps
 
-1. Add a safe document-ingestion pipeline for official documents, including size/type/URL validation, content hashes, page extraction and retry states.
-2. Add human review, approval and curriculum version comparison. Automated extraction alone must not publish data.
-3. Verify built React asset routing and `/api/health` in a preview deployment; keep the current preview unchanged until that succeeds.
+1. Add a safe document-ingestion pipeline for official documents, including URL/file validation, size limits, content hashes, page extraction and retry states.
+2. Add human review, approval and curriculum version history. Automated extraction alone must not publish data.
+3. Verify built React asset routing and `/api/health` in a preview deployment; keep the current live preview unchanged until that succeeds.
 4. Implement a verified local-model catalogue and real inference lifecycle.

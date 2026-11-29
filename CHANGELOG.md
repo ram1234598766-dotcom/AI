@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 — Curriculum comparison (2026-11-29)
+
+- Added a pure year-to-year chapter comparison helper using stable chapter IDs.
+- Added added/removed/modified results without mutating source snapshots.
+- Added duplicate-ID validation to avoid silently overwriting chapters.
+- Added unit tests for equality, modifications, additions, removals and immutability.
+
 ## 0.2.1 — CI and curriculum provenance (2026-11-29)
 
 - Added GitHub Actions quality gates for typecheck, unit tests, production build and Chromium browser smoke tests.
